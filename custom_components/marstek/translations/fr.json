@@ -1,0 +1,656 @@
+{
+  "common": {
+    "dashboard_title": "État de santé de la batterie"
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stockage d’énergie Marstek",
+        "description": "Sélectionnez votre batterie Marstek dans la liste ci-dessous.{already_configured}",
+        "data": {
+          "device": "Sélectionner une batterie"
+        },
+        "data_description": {
+          "device": "Choisissez la batterie Marstek que vous souhaitez ajouter"
+        }
+      },
+      "user_venus_e2": {
+        "title": "Stockage d’énergie Marstek",
+        "description": "Sélectionnez votre batterie Marstek dans la liste ci-dessous. Si une batterie est identifiée comme VenusE (Venus E 2.0), sa prise en charge est encore expérimentale et testée par la communauté. Si vous choisissez cette batterie, Home Assistant vous demandera de confirmer son ajout, puis affichera un avertissement dans la rubrique « Réparations », que vous pouvez ignorer. L’interrogation de l’API Open peut perturber le compteur intégré à la batterie.{already_configured}",
+        "data": {
+          "device": "Sélectionner une batterie"
+        },
+        "data_description": {
+          "device": "Choisissez la batterie Marstek que vous souhaitez ajouter"
+        }
+      },
+      "manual": {
+        "title": "Configuration manuelle de la batterie",
+        "description": "Aucune batterie n’a été détectée automatiquement. Saisissez manuellement son adresse IP. Vérifiez que l’API Open est activée dans l’application Marstek. Si une batterie est identifiée comme VenusE (Venus E 2.0), Home Assistant vous demandera de confirmer son ajout. Sa prise en charge est encore expérimentale et testée par la communauté ; un avertissement apparaîtra dans la rubrique « Réparations », mais vous pouvez l’ignorer.",
+        "data": {
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP de votre batterie Marstek",
+          "port": "Port UDP (par défaut : 30000)"
+        }
+      },
+      "confirm": {
+        "title": "Confirmer la batterie",
+        "description": "Une batterie Marstek a été détectée à l’adresse {host}. Confirmez cette adresse ou modifiez-la avant de l’ajouter.",
+        "data": {
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP de votre batterie Marstek",
+          "port": "Port UDP (par défaut : 30000)"
+        }
+      },
+      "confirm_venus_e2": {
+        "title": "Confirmer la batterie Venus E 2.0",
+        "description": "Une batterie Venus E 2.0 a été détectée à l’adresse {host}. Elle est identifiée comme VenusE. Sa prise en charge est encore expérimentale et testée par la communauté : l’interrogation de l’API Open peut perturber le compteur intégré à la batterie et interrompre la charge en autoconsommation. Vous pouvez néanmoins l’ajouter. Home Assistant affichera un avertissement dans la rubrique « Réparations », que vous pouvez ignorer. Confirmez l’adresse ou modifiez-la avant d’ajouter la batterie.",
+        "data": {
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP de votre batterie Marstek",
+          "port": "Port UDP (par défaut : 30000)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnecter la batterie Marstek",
+        "description": "La batterie à l’adresse {host} ne répond pas. Vérifiez son adresse IP ou saisissez-en une nouvelle si elle a changé.",
+        "data": {
+          "host": "Adresse IP"
+        },
+        "data_description": {
+          "host": "Adresse IP actuelle ou nouvelle de la batterie Marstek"
+        }
+      },
+      "reconfigure_confirm": {
+        "title": "Reconfigurer la batterie Marstek",
+        "description": "Mettre à jour les paramètres de connexion de la batterie à l’adresse {host}.",
+        "data": {
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Nouvelle adresse IP de votre batterie Marstek",
+          "port": "Port UDP (par défaut : 30000)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de se connecter. Vérifiez l’adresse et le port, ainsi que l’activation de l’API Open dans l’application Marstek.",
+      "discovery_failed": "La détection des batteries a échoué. Vérifiez votre connexion réseau, puis réessayez.",
+      "invalid_discovery_info": "Les informations reçues de la batterie lors de la détection ne sont pas valides.",
+      "unique_id_mismatch": "La batterie à cette adresse ne correspond pas à celle qui a été détectée.",
+      "all_devices_configured": "Toutes les batteries détectées sont déjà configurées. Saisissez une adresse IP manuellement ou vérifiez que les autres batteries sont connectées au réseau.",
+      "unsupported_device": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez son ajout pour continuer."
+    },
+    "abort": {
+      "already_configured": "Cette batterie est déjà configurée.",
+      "invalid_discovery_info": "Les informations reçues de la batterie lors de la détection ne sont pas valides.",
+      "reauth_successful": "La batterie a bien été reconnectée.",
+      "reconfigure_successful": "La batterie a bien été reconfigurée.",
+      "unsupported_device": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez son ajout pour continuer."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Marstek",
+        "description": "Régler la fréquence de mise à jour des données et les paramètres de puissance.",
+        "sections": {
+          "polling_settings": {
+            "name": "Fréquences de mise à jour",
+            "description": "Définir à quelle fréquence les différents types de données de la batterie sont actualisés.",
+            "data": {
+              "poll_interval_fast": "Fréquence de mise à jour rapide",
+              "poll_interval_medium": "Fréquence de mise à jour moyenne",
+              "poll_interval_slow": "Fréquence de mise à jour lente"
+            },
+            "data_description": {
+              "poll_interval_fast": "Niveau de batterie, puissance, mode de fonctionnement et puissance côté réseau. Saisissez une durée en secondes (5 à 300 ; valeur par défaut : 30).",
+              "poll_interval_medium": "Puissance solaire, uniquement sur les batteries Venus A et Venus D. Saisissez une durée en secondes (5 à 86400 ; valeur par défaut : 60).",
+              "poll_interval_slow": "Signal Wi-Fi et détails de la batterie, uniquement lorsqu’un capteur qui en a besoin est activé. Saisissez une durée en secondes (5 à 86400 ; valeur par défaut : 300)."
+            }
+          },
+          "network_settings": {
+            "name": "Paramètres réseau",
+            "description": "Temporisation des requêtes et gestion des erreurs. Attention : les requêtes API simultanées peuvent échouer plus souvent en Wi-Fi ; une connexion filaire au réseau local est recommandée.",
+            "data": {
+              "parallel_api_requests": "Requêtes API simultanées (avancé)",
+              "request_delay": "Délai entre les requêtes",
+              "request_timeout": "Délai d’expiration des requêtes",
+              "failure_threshold": "Nombre d’échecs avant indisponibilité"
+            },
+            "data_description": {
+              "parallel_api_requests": "Envoyer en même temps toutes les requêtes d’état API activées, sans attendre entre elles. Cela peut augmenter le nombre de délais d’attente et d’échecs en Wi-Fi. Une connexion réseau filaire est recommandée.",
+              "request_delay": "Délai entre deux requêtes API successives pour assurer la stabilité de la batterie (sans effet si les requêtes API simultanées sont activées).",
+              "request_timeout": "Durée d’attente d’une réponse avant de considérer la requête comme expirée. Les tentatives supplémentaires en Wi-Fi sont comprises dans ce délai.",
+              "failure_threshold": "Nombre d’échecs consécutifs avant que les entités passent à l’état indisponible."
+            }
+          },
+          "power_settings": {
+            "name": "Paramètres de puissance",
+            "description": "Puissances utilisées par défaut pour les commandes de la batterie et l’affichage de la puissance hors réseau.",
+            "data": {
+              "action_charge_power": "Puissance de charge par défaut",
+              "action_discharge_power": "Puissance de décharge par défaut",
+              "socket_limit": "Appliquer la limite de décharge de 800 W",
+              "clamp_negative_offgrid_power": "Ramener à 0 W les valeurs négatives de puissance hors réseau"
+            },
+            "data_description": {
+              "action_charge_power": "Puissance par défaut des actions de charge (valeur négative).",
+              "action_discharge_power": "Puissance par défaut des actions de décharge (valeur positive).",
+              "socket_limit": "Limiter la décharge à 800 W pour garantir la sécurité de la prise.",
+              "clamp_negative_offgrid_power": "Lorsque cette option est activée, le capteur de puissance hors réseau indique 0 W au lieu des faibles valeurs négatives que certains micrologiciels signalent pendant la charge. La puissance de la batterie conserve sa valeur réelle. Cette option est désactivée par défaut."
+            }
+          },
+          "dashboard_settings": {
+            "name": "Tableau de bord de l’état de santé de la batterie",
+            "description": "Page facultative dans la barre latérale pour consulter l’état de santé. Les cartes restent toujours disponibles dans le menu d’ajout de cartes, même si cette option est désactivée.",
+            "data": {
+              "show_capacity_dashboard": "Afficher « État de santé de la batterie » dans la barre latérale"
+            },
+            "data_description": {
+              "show_capacity_dashboard": "Ajoute un tableau de bord « État de santé de la batterie » qui compare toutes les batteries Marstek. Désactivé par défaut. Désactivez à nouveau cette option pour masquer l’entrée dans la barre latérale sans supprimer le tableau de bord."
+            }
+          },
+          "battery_settings": {
+            "name": "Batterie faible",
+            "description": "Détermine quand le capteur « Batterie faible » s’active. La charge utilise la puissance de la batterie et ne se règle pas ici.",
+            "data": {
+              "battery_low_follow_cutoff": "Suivre le seuil de coupure de décharge",
+              "battery_low_soc": "Niveau fixe"
+            },
+            "data_description": {
+              "battery_low_follow_cutoff": "Activé : le capteur « Batterie faible » passe à l’état actif lorsque le niveau de charge descend à 5 points de pourcentage au-dessus du seuil minimal de charge restante (100 % moins la profondeur de décharge). Par exemple, avec une profondeur de décharge de 80 %, le seuil minimal est de 20 % et le capteur s’active à 25 %. Les batteries qui ne proposent pas ce réglage utilisent un seuil de 15 %. Une fois activé, le capteur ne se désactive que lorsque le niveau de charge atteint un seuil supérieur de 5 points à celui qui a déclenché son activation (30 % dans cet exemple). Désactivé : le capteur utilise le seuil fixe défini ci-dessous.",
+              "battery_low_soc": "Niveau de charge de la batterie auquel le capteur « Batterie faible » s’active lorsque l’option « Suivre le seuil de coupure de décharge » est désactivée."
+            }
+          },
+          "plug_meter_settings": {
+            "name": "Compteur d’énergie (facultatif)",
+            "description": "Associez une prise connectée ou un compteur placé entre cette batterie et le réseau électrique, par exemple une prise HomeWizard Energy Socket ou une prise Shelly. Ses compteurs permettent de mesurer le rendement réel aller-retour de la batterie ainsi que sa consommation en veille ; les cartes affichent également la puissance instantanée de la prise. La consommation en veille correspond à la puissance habituellement indiquée par la prise lorsque la batterie est au repos. Les impulsions de réveil et les courtes périodes de charge sont exclues. Laissez les deux champs vides pour n’utiliser que les mesures de la batterie.",
+            "data": {
+              "plug_energy_in": "Énergie fournie à la batterie",
+              "plug_energy_out": "Énergie restituée par la batterie"
+            },
+            "data_description": {
+              "plug_energy_in": "Capteur d’énergie cumulée qui comptabilise l’énergie fournie à la batterie par la prise pendant la charge ou au repos. Sur une prise HomeWizard, il s’agit de « Energy import » (énergie importée).",
+              "plug_energy_out": "Capteur d’énergie cumulée qui comptabilise l’énergie renvoyée par la batterie vers le réseau à travers la prise. Sur une prise HomeWizard, il s’agit de « Energy export » (énergie exportée). Ce compteur reste désactivé tant que vous ne l’avez pas activé dans la page de configuration de la prise."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "plug_meter_incomplete": "Sélectionnez les deux capteurs du compteur ou effacez les deux pour dissocier le compteur.",
+      "plug_meter_same_entity": "Sélectionnez deux capteurs différents : l’un pour l’énergie fournie à la batterie, l’autre pour l’énergie restituée."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_level": {
+        "name": "Niveau de batterie"
+      },
+      "battery_power": {
+        "name": "Puissance de la batterie"
+      },
+      "ongrid_power": {
+        "name": "Puissance côté réseau"
+      },
+      "offgrid_power": {
+        "name": "Puissance hors réseau"
+      },
+      "pv_power": {
+        "name": "Puissance solaire"
+      },
+      "battery_total_capacity": {
+        "name": "Capacité totale de la batterie"
+      },
+      "battery_usable_capacity": {
+        "name": "Capacité utile"
+      },
+      "battery_state_of_health": {
+        "name": "État de santé de la batterie"
+      },
+      "device_restarts": {
+        "name": "Redémarrages"
+      },
+      "device_mode": {
+        "name": "Mode de fonctionnement",
+        "state": {
+          "auto": "Autoconsommation",
+          "ai": "IA",
+          "manual": "Manuel",
+          "passive": "Passif",
+          "ups": "Onduleur (UPS)"
+        }
+      },
+      "battery_status": {
+        "name": "État de la batterie",
+        "state": {
+          "charging": "Chargement",
+          "discharging": "Déchargement",
+          "idle": "En attente"
+        }
+      },
+      "wifi_rssi": {
+        "name": "Puissance du signal Wi-Fi"
+      },
+      "wifi_ip_address": {
+        "name": "Adresse IP Wi-Fi"
+      },
+      "wifi_gateway": {
+        "name": "Passerelle Wi-Fi"
+      },
+      "wifi_subnet_mask": {
+        "name": "Masque de sous-réseau Wi-Fi"
+      },
+      "wifi_dns": {
+        "name": "DNS Wi-Fi"
+      },
+      "battery_temperature": {
+        "name": "Température de la batterie"
+      },
+      "battery_remaining_capacity": {
+        "name": "Capacité restante de la batterie"
+      },
+      "battery_rated_capacity": {
+        "name": "Capacité nominale de la batterie"
+      },
+      "em_total_power": {
+        "name": "Puissance totale"
+      },
+      "em_a_power": {
+        "name": "Puissance phase A"
+      },
+      "em_b_power": {
+        "name": "Puissance phase B"
+      },
+      "em_c_power": {
+        "name": "Puissance phase C"
+      },
+      "em_input_energy": {
+        "name": "Énergie mesurée en entrée"
+      },
+      "em_output_energy": {
+        "name": "Énergie mesurée en sortie"
+      },
+      "total_pv_energy": {
+        "name": "Production solaire totale"
+      },
+      "total_grid_output_energy": {
+        "name": "Énergie totale injectée dans le réseau"
+      },
+      "total_grid_input_energy": {
+        "name": "Énergie totale soutirée du réseau"
+      },
+      "total_load_energy": {
+        "name": "Énergie totale consommée par les charges"
+      },
+      "device_ip": {
+        "name": "Adresse IP de la batterie"
+      },
+      "device_version": {
+        "name": "Version du micrologiciel"
+      },
+      "wifi_name": {
+        "name": "Nom du réseau Wi-Fi"
+      },
+      "ble_mac": {
+        "name": "Adresse MAC Bluetooth"
+      },
+      "wifi_mac": {
+        "name": "Adresse MAC Wi-Fi"
+      },
+      "mac": {
+        "name": "Adresse MAC"
+      },
+      "pv1_power": {
+        "name": "Puissance PV1"
+      },
+      "pv1_voltage": {
+        "name": "Tension PV1"
+      },
+      "pv1_current": {
+        "name": "Courant PV1"
+      },
+      "pv1_state": {
+        "name": "État PV1"
+      },
+      "pv2_power": {
+        "name": "Puissance PV2"
+      },
+      "pv2_voltage": {
+        "name": "Tension PV2"
+      },
+      "pv2_current": {
+        "name": "Courant PV2"
+      },
+      "pv2_state": {
+        "name": "État PV2"
+      },
+      "pv3_power": {
+        "name": "Puissance PV3"
+      },
+      "pv3_voltage": {
+        "name": "Tension PV3"
+      },
+      "pv3_current": {
+        "name": "Courant PV3"
+      },
+      "pv3_state": {
+        "name": "État PV3"
+      },
+      "pv4_power": {
+        "name": "Puissance PV4"
+      },
+      "pv4_voltage": {
+        "name": "Tension PV4"
+      },
+      "pv4_current": {
+        "name": "Courant PV4"
+      },
+      "pv4_state": {
+        "name": "État PV4"
+      },
+      "api_success_rate_overall": {
+        "name": "Taux de réussite de l’API (global)"
+      },
+      "api_success_rate_es_get_mode": {
+        "name": "Taux de réussite de l’API (ES.GetMode)"
+      },
+      "api_success_rate_es_get_status": {
+        "name": "Taux de réussite de l’API (ES.GetStatus)"
+      },
+      "api_success_rate_em_get_status": {
+        "name": "Taux de réussite de l’API (EM.GetStatus)"
+      },
+      "api_success_rate_pv_get_status": {
+        "name": "Taux de réussite de l’API (PV.GetStatus)"
+      },
+      "api_success_rate_wifi_get_status": {
+        "name": "Taux de réussite de l’API (Wifi.GetStatus)"
+      },
+      "api_success_rate_bat_get_status": {
+        "name": "Taux de réussite de l’API (Bat.GetStatus)"
+      },
+      "api_success_rate_es_set_mode": {
+        "name": "Taux de réussite de l’API (ES.SetMode)"
+      }
+    },
+    "select": {
+      "operating_mode": {
+        "name": "Mode de fonctionnement",
+        "state": {
+          "auto": "Autoconsommation",
+          "ai": "IA",
+          "manual": "Manuel",
+          "passive": "Passif",
+          "ups": "Onduleur (UPS)"
+        }
+      }
+    },
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Batterie faible"
+      },
+      "battery_charging": {
+        "name": "En charge"
+      },
+      "ct_connection": {
+        "name": "Connexion CT",
+        "state": {
+          "on": "Connecté",
+          "off": "Non connecté"
+        }
+      },
+      "charge_permission": {
+        "name": "Autorisation de charge"
+      },
+      "discharge_permission": {
+        "name": "Autorisation de décharge"
+      }
+    },
+    "number": {
+      "depth_of_discharge": {
+        "name": "Profondeur de décharge"
+      }
+    },
+    "switch": {
+      "bluetooth_advertising": {
+        "name": "Diffusion Bluetooth"
+      },
+      "panel_led": {
+        "name": "Voyant du panneau"
+      }
+    }
+  },
+  "device_automation": {
+    "action_type": {
+      "charge": "Charger la batterie",
+      "discharge": "Décharger la batterie",
+      "stop": "Arrêter la charge ou la décharge"
+    },
+    "extra_fields": {
+      "power": "Puissance (W)"
+    }
+  },
+  "services": {
+    "set_passive_mode": {
+      "name": "Définir le mode passif",
+      "description": "Place la batterie en mode passif avec une puissance et une durée définies. La batterie se charge ou se décharge à la puissance choisie pendant la durée indiquée, puis s’arrête automatiquement. Une puissance négative charge la batterie ; une puissance positive la décharge.",
+      "fields": {
+        "device_id": {
+          "name": "Batterie",
+          "description": "Batterie Marstek à piloter"
+        },
+        "power": {
+          "name": "Puissance",
+          "description": "Puissance cible en watts. Les valeurs négatives chargent la batterie ; les valeurs positives la déchargent."
+        },
+        "duration": {
+          "name": "Durée",
+          "description": "Durée de fonctionnement en mode passif, en secondes."
+        }
+      }
+    },
+    "set_manual_schedule": {
+      "name": "Définir une plage horaire manuelle",
+      "description": "Configurer une plage horaire du programme hebdomadaire en mode manuel pour les opérations automatiques de charge et de décharge.",
+      "fields": {
+        "device_id": {
+          "name": "Batterie",
+          "description": "Batterie Marstek à piloter"
+        },
+        "schedule_slot": {
+          "name": "Plage horaire",
+          "description": "Numéro de la plage horaire. Les batteries Venus A, Venus C, Venus D et Venus E utilisent les numéros de 0 à 9. La batterie Venus E mini utilise les numéros de 0 à 5. Un numéro supérieur sera refusé."
+        },
+        "start_time": {
+          "name": "Heure de début",
+          "description": "Heure de début de la plage horaire"
+        },
+        "end_time": {
+          "name": "Heure de fin",
+          "description": "Heure de fin de la plage horaire"
+        },
+        "power": {
+          "name": "Puissance",
+          "description": "Puissance cible en watts. Les valeurs négatives chargent la batterie ; les valeurs positives la déchargent. Sur la batterie Venus E mini, le signe indique s’il s’agit d’une charge ou d’une décharge, et la batterie reçoit la valeur absolue de cette puissance."
+        },
+        "days": {
+          "name": "Jours",
+          "description": "Jours de la semaine pendant lesquels cette plage horaire est active"
+        },
+        "enable": {
+          "name": "Activer",
+          "description": "Indique si cette plage horaire est activée"
+        }
+      }
+    },
+    "clear_manual_schedules": {
+      "name": "Effacer les plages horaires manuelles",
+      "description": "Efface toutes les plages horaires du mode manuel sur la batterie.",
+      "fields": {
+        "device_id": {
+          "name": "Batterie",
+          "description": "Batterie Marstek dont les plages horaires doivent être effacées"
+        }
+      }
+    },
+    "set_manual_schedules": {
+      "name": "Définir plusieurs plages horaires manuelles",
+      "description": "Configurer plusieurs plages horaires en mode manuel à l’aide de YAML pour la batterie sélectionnée.",
+      "fields": {
+        "device_id": {
+          "name": "Batterie",
+          "description": "Batterie Marstek à piloter"
+        },
+        "schedules": {
+          "name": "Plages horaires",
+          "description": "Liste des plages horaires à configurer. Chaque élément doit inclure schedule_slot, start_time et end_time ; days, power et enable sont facultatifs."
+        }
+      }
+    },
+    "request_data_sync": {
+      "name": "Demander une synchronisation des données",
+      "description": "Déclenche une actualisation immédiate des données de la batterie Marstek.",
+      "fields": {
+        "device_id": {
+          "name": "Batterie",
+          "description": "Batterie Marstek à actualiser. Si vous ne sélectionnez aucune batterie, toutes les batteries seront actualisées."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_device_specified": {
+      "message": "Aucune batterie n’a été sélectionnée. Veuillez en choisir une."
+    },
+    "invalid_device": {
+      "message": "Impossible de trouver la batterie {device_id}. Sélectionnez une batterie dans la liste ou renseignez son ID Home Assistant (32 caractères), l’identifiant de son entité Marstek ou son adresse MAC."
+    },
+    "device_not_found": {
+      "message": "Batterie {device_id} introuvable."
+    },
+    "config_invalid": {
+      "message": "La configuration de la batterie {device_id} est invalide."
+    },
+    "no_config_entry": {
+      "message": "Aucune configuration Marstek chargée pour la batterie {device_id}."
+    },
+    "invalid_mode": {
+      "message": "Mode de fonctionnement invalide : {mode}"
+    },
+    "mode_not_supported": {
+      "message": "Le mode de fonctionnement {mode} n’est pas pris en charge par le micrologiciel de cette batterie."
+    },
+    "no_host_configured": {
+      "message": "L’adresse IP de cette batterie n’est pas configurée."
+    },
+    "mode_change_failed": {
+      "message": "Échec du passage au mode {mode} : {error}"
+    },
+    "command_failed": {
+      "message": "Échec de l’envoi de la commande : {error}"
+    },
+    "clear_schedules_failed": {
+      "message": "Impossible d’effacer les plages horaires manuelles {slots} : {error}"
+    },
+    "invalid_time_format": {
+      "message": "Format horaire invalide pour {field} : {value}. Utilisez le format HH:MM."
+    },
+    "invalid_time_range": {
+      "message": "L’heure de fin doit être postérieure à l’heure de début (début : {start}, fin : {end})."
+    },
+    "power_out_of_range": {
+      "message": "La puissance demandée ({requested} W) est en dehors de la plage prise en charge ({min} W à {max} W) par cette batterie."
+    },
+    "schedule_slot_out_of_range": {
+      "message": "Le numéro de plage horaire demandé ({requested}) est en dehors de la plage autorisée ({min} à {max}) pour cette batterie."
+    },
+    "passive_mode_requires_service": {
+      "message": "Le mode passif nécessite une puissance et une durée. Utilisez l’action « Définir le mode passif » (marstek.set_passive_mode) dans Outils de développement > Actions ou dans une automatisation."
+    },
+    "manual_mode_requires_service": {
+      "message": "Le mode manuel nécessite une plage horaire. Utilisez l’action « Définir une plage horaire manuelle » (marstek.set_manual_schedule) dans Outils de développement > Actions ou dans une automatisation."
+    },
+    "sys_write_timeout": {
+      "message": "La modification du réglage de la batterie a pris trop de temps."
+    },
+    "sys_write_failed": {
+      "message": "Impossible de modifier le réglage de la batterie : {error}"
+    },
+    "sys_write_rpc_error": {
+      "message": "La batterie a refusé la modification du réglage ({code} : {message})."
+    },
+    "sys_write_rejected": {
+      "message": "La batterie n’a pas confirmé la modification du réglage."
+    },
+    "sys_write_invalid": {
+      "message": "Paramètre invalide : {error}"
+    },
+    "unsupported_device": {
+      "message": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez la batterie pour l’ajouter."
+    },
+    "setup_cannot_connect": {
+      "message": "Impossible de se connecter à la batterie Marstek à l’adresse {host} ({error}). Home Assistant réessaiera, et le détecteur mettra automatiquement à jour l’adresse si celle de la batterie change."
+    },
+    "setup_no_data": {
+      "message": "La batterie Marstek à l’adresse {host} a répondu au test de connexion, mais n’a renvoyé aucune donnée d’état : {error}"
+    },
+    "update_failed": {
+      "message": "Échec de l’interrogation de la batterie Marstek à l’adresse {host} (tentative nº {attempt}) : {error}"
+    }
+  },
+  "issues": {
+    "cannot_connect": {
+      "title": "Batterie Marstek inaccessible",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Mettre à jour la connexion de la batterie",
+            "description": "La batterie à l’adresse {host} ne répond pas. Mettez à jour les paramètres de connexion si son adresse IP a changé.",
+            "data": {
+              "host": "Adresse IP",
+              "port": "Port"
+            },
+            "data_description": {
+              "host": "Adresse IP de votre batterie Marstek",
+              "port": "Port UDP (par défaut : 30000)"
+            }
+          }
+        },
+        "error": {
+          "cannot_connect": "Impossible de se connecter. Vérifiez l’adresse et le port, ainsi que l’activation de l’API Open dans l’application Marstek.",
+          "invalid_discovery_info": "Les informations de détection reçues de la batterie ne sont pas valides",
+          "unique_id_mismatch": "La batterie à cette adresse ne correspond pas à celle qui avait été détectée.",
+          "unsupported_device": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez la batterie pour l’ajouter."
+        },
+        "abort": {
+          "entry_not_found": "L’entrée de configuration est introuvable.",
+          "missing_config": "Les données de configuration nécessaires à cette réparation sont manquantes."
+        }
+      }
+    },
+    "openapi_reset_prone": {
+      "title": "Le micrologiciel Marstek peut réinitialiser l’API Open",
+      "description": "Cette batterie de la gamme {family} utilise le micrologiciel {firmware}. Les versions du micrologiciel de contrôle antérieures à la version 150 peuvent désactiver l’API locale et effacer les paramètres lors des interrogations via UDP. Les requêtes détaillées sur la batterie (Bat.GetStatus) ne sont pas envoyées et les requêtes simultanées restent désactivées. Mettez à jour le micrologiciel de contrôle vers la version 150 ou une version ultérieure. Après la mise à jour, rechargez cette entrée ou utilisez la fonction « Reconfigurer » : l’intégration interrogera directement la batterie et enregistrera la nouvelle version, même si la détection réseau ne parvient pas à la détecter. Il n’est pas nécessaire de supprimer la batterie."
+    },
+    "venus_e2_experimental": {
+      "title": "La prise en charge de la batterie Venus E 2.0 est expérimentale",
+      "description": "Cette batterie utilise le micrologiciel {firmware} et est identifiée comme une batterie Venus E 2.0 (VenusE sur le contrôleur HMG-50, la même carte que la batterie Venus C). Sa prise en charge est expérimentale et testée par la communauté. La profondeur de décharge, le voyant du panneau et la diffusion Bluetooth sont disponibles à partir du micrologiciel 158 ; les versions antérieures ne permettent pas d’utiliser ces commandes. Le mode UPS n’est pas proposé. L’interrogation de l’API Open partage toujours un canal Wi-Fi avec le compteur intégré à la batterie ; la charge en autoconsommation peut donc se bloquer. Vous pouvez ignorer cet avertissement."
+    },
+    "shared_meter_udp_channel": {
+      "title": "L’API Open Marstek peut interrompre le compteur intégré de cette batterie",
+      "description": "Cette batterie de la gamme {family} utilise le micrologiciel {firmware}, une version de contrôle HMG-50. Le contrôleur HMG-50 attribue un seul canal de réception Wi-Fi au serveur de l’API locale et au client UDP du compteur intégré à la batterie. Les interrogations de l’API Open entrent donc en concurrence avec les mesures du compteur utilisées pour réguler le mode Autoconsommation (Auto). Lorsque ces mesures sont perdues, la batterie considère que le compteur est déconnecté et cesse de se recharger avec le surplus solaire, jusqu’à ce que l’API Open soit désactivée puis réactivée ou que Home Assistant cesse les interrogations. Marstek signale le même défaut sur la batterie Venus E 2.0 et le CT003. Les requêtes simultanées et les retransmissions Wi-Fi sont désactivées ici, mais seul Marstek peut corriger le micrologiciel. Augmentez les intervalles de mise à jour ou utilisez une autre intégration de compteur pour mesurer la puissance du réseau si le mode Auto continue de se bloquer."
+    }
+  }
+}
