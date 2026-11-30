@@ -195,10 +195,7 @@ export default defineConfig({
       },
     ],
 
-    socialLinks: [
-      { icon: 'github', link: repoUrl },
-      { icon: 'buymeacoffee', link: 'https://buymeacoffee.com/taurgis', ariaLabel: 'Buy Me a Coffee' },
-    ],
+    socialLinks: [{ icon: 'github', link: repoUrl }],
 
     // https://vitepress.dev/reference/default-theme-search
     search: {
