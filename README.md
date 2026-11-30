@@ -4,6 +4,7 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-blue.svg)](https://www.home-assistant.io/)
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
 [![Docs](https://img.shields.io/badge/docs-marstek.rhino--inquisitor.com-0f766e.svg)](https://marstek.rhino-inquisitor.com/)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/taurgis)
 
 Monitor and control Marstek batteries from Home Assistant over local UDP. Read live state of charge and power, send battery and solar energy to the Energy dashboard, set the operating mode, and drive passive power or manual schedules from automations. Usable capacity and battery health are optional once a pack has been measured. See [Battery health](docs/usable-capacity.md).
 
@@ -323,3 +324,9 @@ Protocol documentation: [Marstek Open API specification](docs/marstek_device_ope
 ## Disclaimer
 
 This integration is provided as is, without warranty. The authors are not responsible for damage to your devices or for data loss. This project is not affiliated with, endorsed by, or connected to Marstek.
+
+## Support
+
+If this integration is useful, you can buy me a coffee.
+
+<a href="https://buymeacoffee.com/taurgis"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="41" /></a>
