@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import ClassVar
 
@@ -28,6 +29,20 @@ from custom_components.marstek.const import (
 # Path to custom_components/marstek
 COMPONENT_DIR = Path(__file__).parent.parent / "custom_components" / "marstek"
 
+_PLACEHOLDER_RE = re.compile(r"\{([^{}]+)\}")
+
+
+def _translation_leaves(node: dict, prefix: str = "") -> dict[str, str]:
+    """Flatten a translation tree to dotted path -> string."""
+    leaves: dict[str, str] = {}
+    for key, value in node.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(value, dict):
+            leaves.update(_translation_leaves(value, path))
+        else:
+            leaves[path] = value
+    return leaves
+
 
 @pytest.fixture
 def strings_json() -> dict:
@@ -47,6 +62,13 @@ def translations_en_json() -> dict:
 def translations_nl_json() -> dict:
     """Load translations/nl.json."""
     with open(COMPONENT_DIR / "translations" / "nl.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@pytest.fixture
+def translations_fr_json() -> dict:
+    """Load translations/fr.json."""
+    with open(COMPONENT_DIR / "translations" / "fr.json", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -184,7 +206,7 @@ class TestTranslationParity:
 
     @pytest.mark.parametrize(
         "locale_fixture",
-        ["translations_en_json", "translations_nl_json"],
+        ["translations_en_json", "translations_nl_json", "translations_fr_json"],
     )
     def test_options_structure_matches(
         self,
@@ -263,3 +285,37 @@ class TestUpsTranslations:
         """Unsupported-mode writes have a translated exception."""
         assert "mode_not_supported" in strings_json["exceptions"]
         assert "mode_not_supported" in translations_en_json["exceptions"]
+
+
+class TestLocaleKeyParity:
+    """Shipped locales keep the English key tree and placeholder names."""
+
+    @pytest.mark.parametrize(
+        "locale_fixture",
+        ["translations_nl_json", "translations_fr_json"],
+    )
+    def test_keys_and_placeholders_match_english(
+        self,
+        translations_en_json: dict,
+        locale_fixture: str,
+        request: pytest.FixtureRequest,
+    ) -> None:
+        """Locale files use the same keys and {placeholder} names as English."""
+        locale_json = request.getfixturevalue(locale_fixture)
+        english = _translation_leaves(translations_en_json)
+        locale = _translation_leaves(locale_json)
+
+        missing = sorted(set(english) - set(locale))
+        extra = sorted(set(locale) - set(english))
+        assert not missing and not extra, (
+            f"{locale_fixture} keys differ from en.json: missing {missing}, extra {extra}"
+        )
+
+        mismatches = [
+            path
+            for path, text in locale.items()
+            if set(_PLACEHOLDER_RE.findall(text)) != set(_PLACEHOLDER_RE.findall(english[path]))
+        ]
+        assert mismatches == [], (
+            f"{locale_fixture} placeholder names differ from en.json: {mismatches}"
+        )
