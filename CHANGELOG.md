@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0
+
+### Minor Changes
+
+- 28c59b3: Add French translations for the integration.
+
+### Patch Changes
+
+- 68f93ec: Add a Buy Me a Coffee link in the README, the docs navbar, and GitHub funding.
+
 ## 1.13.5
 
 ### Patch Changes
