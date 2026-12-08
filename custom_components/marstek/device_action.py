@@ -183,6 +183,7 @@ async def _verify_action_command(
 
 async def async_validate_action_config(hass: HomeAssistant, config: ConfigType) -> ConfigType:
     """Validate config for device actions."""
+    config = ACTION_SCHEMA(config)
     device_id: str = config[CONF_DEVICE_ID]
     action_type: str = config[CONF_TYPE]
 

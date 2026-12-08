@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID, CONF_DOMAIN, CONF_HOST, CONF_TYPE
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import format_mac
@@ -584,6 +585,36 @@ async def test_validate_action_config_stop_allows_unloaded_entry(hass, mock_conf
 
         validated = await async_validate_action_config(hass, config)
         assert validated == config
+
+
+@pytest.mark.parametrize(
+    "invalid_config",
+    [
+        {CONF_TYPE: "idle"},
+        {CONF_TYPE: ACTION_STOP, "foo": 1},
+        {CONF_TYPE: ACTION_CHARGE, "power": -500},
+    ],
+    ids=["unknown_type", "extra_key", "negative_power"],
+)
+async def test_validate_action_config_applies_schema_for_loaded_entry(
+    hass, mock_config_entry, invalid_config
+) -> None:
+    """Test action config validation applies the action schema for loaded entries."""
+    mock_config_entry.add_to_hass(hass)
+
+    client = _mock_client()
+    with _patch_all(client=client):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        device_registry = dr.async_get(hass)
+        device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))
+        assert device
+
+        config = {CONF_DEVICE_ID: device.id, CONF_DOMAIN: DOMAIN} | invalid_config
+
+        with pytest.raises(vol.Invalid):
+            await async_validate_action_config(hass, config)
 
 
 async def test_device_action_retry_exhausted(hass, mock_config_entry):
