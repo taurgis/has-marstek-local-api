@@ -87,7 +87,12 @@ def _hass(packs: list[dict[str, Any]]) -> dict[str, Any]:
                 "device_id": device,
                 "translation_key": key,
             }
-            state = "unknown" if value is None else str(value)
+            if pack.get("offline"):
+                state = "unavailable"
+            elif value is None:
+                state = "unknown"
+            else:
+                state = str(value)
             states[entity_id] = {"state": state, "attributes": attributes}
     return {"states": states, "entities": entities, "devices": devices}
 
@@ -355,3 +360,145 @@ def test_the_capacity_tab_says_what_the_figure_measures(tmp_path: Path) -> None:
     history = _weeks((5_000, "charge_discharge_geometric_mean", 5_120))
     html = _render(tmp_path, "card", [_pack(5_000, history=history)])
     assert "Measured per 100% of the charge level the battery reports." in html
+
+
+def _stats(html: str) -> str:
+    start = html.index('<dl class="stats">')
+    return html[start : html.index("</dl>", start) + 5]
+
+
+def _labelled(stats: str, label: str) -> str:
+    """Return the value of the summary tile whose label starts with ``label``."""
+    for name, value in re.findall(r"<dt>(.*?)</dt><dd[^>]*>(.*?)</dd>", stats):
+        if name == label or name.startswith(f"{label} "):
+            return value
+    raise AssertionError(f"{label!r} not in {stats}")
+
+
+def test_one_battery_hides_the_fleet_summary(tmp_path: Path) -> None:
+    """A single battery keeps the header and its row, without totals or a count."""
+    html = _render(tmp_path, "fleet", [_pack(5_000) | {"name": "Only"}])
+    assert "Your batteries" in html
+    assert "Only" in html
+    assert 'class="stats"' not in html
+    assert 'class="summary"' not in html
+    assert 'class="count"' not in html
+    assert 'role="meter"' not in html
+    assert "room left" not in html
+    assert "online" not in html
+
+
+def test_two_batteries_show_capacity_room_count_and_bar(tmp_path: Path) -> None:
+    """Stored and room left are the same watt-hours the bar labels."""
+    packs = [
+        _pack(2_000) | {"name": "Balcony", "soc": 50, "power": 0},
+        _pack(2_000) | {"name": "Garage", "soc": 100, "power": 0},
+    ]
+    html = _render(tmp_path, "fleet", packs)
+    stats = _stats(html)
+    assert _labelled(stats, "usable") == "4.00 kWh"
+    assert _labelled(stats, "stored now (75%)") == "3.00 kWh"
+    assert _labelled(stats, "room left") == "1.00 kWh"
+    assert "2 batteries" in html
+    assert "1 of 2 online" not in html
+    assert 'role="meter"' in html
+    assert "3.00 kWh stored of 4.00 kWh usable (75%), 1.00 kWh room left" in html
+    assert 'class="split"' not in html
+
+
+def test_weighted_charge_ignores_a_battery_with_no_charge_level(tmp_path: Path) -> None:
+    """Usable capacity without a charge level must not dilute the percentage."""
+    packs = [
+        _pack(4_000) | {"soc": 80},
+        _pack(4_000) | {"soc": None},
+    ]
+    stats = _stats(_render(tmp_path, "fleet", packs))
+    assert _labelled(stats, "usable") == "8.00 kWh"
+    assert _labelled(stats, "stored now (80%) · 1 of 2 batteries") == "3.20 kWh"
+    assert _labelled(stats, "room left · 1 of 2 batteries") == "0.80 kWh"
+    assert "stored now (40%)" not in stats
+
+
+def test_room_left_is_rounded_from_watt_hours(tmp_path: Path) -> None:
+    """1.99 kWh minus 0.50 kWh would show 1.49; the watt-hour remainder is 1.50."""
+    measuring = _pack(None, confidence="collecting")
+    packs = [_pack(1_994) | {"soc": 25}, measuring]
+    stats = _stats(_render(tmp_path, "fleet", packs))
+    assert _labelled(stats, "usable · 1 of 2 batteries") == "1.99 kWh"
+    assert _labelled(stats, "stored now (25%) · 1 of 2 batteries") == "0.50 kWh"
+    assert _labelled(stats, "room left · 1 of 2 batteries") == "1.50 kWh"
+    assert "1.49 kWh" not in stats
+
+
+def test_a_measuring_battery_is_left_out_of_the_totals(tmp_path: Path) -> None:
+    """The nameplate of a pack that is still measuring is not added in."""
+    packs = [
+        _pack(5_000) | {"name": "Garage", "soc": 50},
+        _pack(None, confidence="collecting") | {"soc": 40},
+    ]
+    html = _render(tmp_path, "fleet", packs)
+    stats = _stats(html)
+    assert _labelled(stats, "usable · 1 of 2 batteries") == "5.00 kWh"
+    assert _labelled(stats, "stored now (50%) · 1 of 2 batteries") == "2.50 kWh"
+    assert "5.12" not in stats
+    assert "10.12" not in html
+    assert "2 batteries" in html
+    assert "1 of 2 online" not in html
+    assert 'role="meter"' in html
+
+
+def test_no_estimate_yet_shows_the_summary_without_a_bar(tmp_path: Path) -> None:
+    packs = [_pack(None, confidence="collecting"), _pack(None, confidence="collecting")]
+    html = _render(tmp_path, "fleet", packs)
+    assert 'class="stats"' in html
+    assert 'role="meter"' not in html
+    assert "2 batteries" in html
+
+
+def test_an_offline_battery_keeps_the_summary(tmp_path: Path) -> None:
+    """The count follows batteries set up, not how many are answering right now."""
+    html = _render(tmp_path, "fleet", [_pack(5_000), _pack(4_000) | {"offline": True}])
+    assert "1 of 2 online" in html
+    assert 'class="stats"' in html
+    assert "usable · 1 of 2 batteries" in _stats(html)
+    dutch = _render(tmp_path, "fleet", [_pack(5_000), _pack(4_000) | {"offline": True}], "nl")
+    assert "1 van 2 online" in dutch
+
+
+@pytest.mark.parametrize(
+    ("powers", "split", "direction"),
+    [
+        ((-300, 1_207), "charging 300 W · discharging 1,207 W", "discharging"),
+        ((-300, 10), None, "charging"),
+        ((-300, -400), None, "charging"),
+        ((300, 400), None, "discharging"),
+        ((-20, 20), None, "idle"),
+        ((-21, 21), "charging 21 W · discharging 21 W", "idle"),
+        ((-500, 510), "charging 500 W · discharging 510 W", "idle"),
+    ],
+)
+def test_opposite_flows_are_named_only_past_20_w(
+    tmp_path: Path, powers: tuple[int, int], split: str | None, direction: str
+) -> None:
+    packs = [_pack(5_000) | {"power": power} for power in powers]
+    html = _render(tmp_path, "fleet", packs)
+    assert f"battery power · {direction}" in html
+    if split is None:
+        assert 'class="split"' not in html
+    else:
+        assert split in html
+
+
+def test_dutch_fleet_summary_uses_the_dutch_words(tmp_path: Path) -> None:
+    packs = [
+        _pack(2_000) | {"soc": 50, "power": -300},
+        _pack(2_000) | {"soc": 100, "power": 1_207},
+    ]
+    html = _render(tmp_path, "fleet", packs, "nl")
+    stats = _stats(html)
+    assert "2 batterijen" in html
+    assert _labelled(stats, "bruikbaar") == "4,00 kWh"
+    assert _labelled(stats, "ruimte over") == "1,00 kWh"
+    assert "nu opgeslagen (75%)" in stats
+    assert "laden 300 W · ontladen 1.207 W" in html
+    assert "batterijvermogen · ontladen" in html

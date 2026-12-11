@@ -23,12 +23,14 @@ The screenshots on this page are from a Home Assistant setup with a Venus E (3.0
 
 <img src="screenshots/battery-health-dashboard-desktop.png" alt="Battery health sidebar dashboard. The Your batteries card totals usable energy, energy stored now, battery power, and power at the plug. Venus A is still measuring. Venus E shows a Healthy estimate, a capacity bar, insights, and a weekly chart." width="840" />
 
-**Your batteries** adds up every Marstek battery on this Home Assistant:
+**Your batteries** adds up every Marstek battery on this Home Assistant. With one battery those totals stay hidden, and the card shows that battery on its own. With two or more:
 
-- **usable** is the sum of the estimates.
-- **stored now** is the energy in the batteries right now, with the combined state of charge in parentheses.
-- While a battery has no estimate yet, both labels say how many batteries they cover, for example *usable · 2 of 3 batteries*.
-- **battery power** is the combined charge or discharge power.
+- The header counts the batteries (*2 batteries*). When one is not reporting, it says how many still are (*1 of 2 online*). A battery that is only still measuring counts as online, so the summary does not disappear while a reading is missing.
+- **usable** is the sum of the measured estimates, in kWh. A battery still measuring is left out, and the label says how many batteries the sum covers (*usable · 1 of 2 batteries*). The nameplate is not filled in for a missing estimate.
+- **stored now** is the energy in the batteries that have both an estimate and a charge level, with the capacity-weighted state of charge in parentheses. A battery with an estimate but no charge level is left out of this total and of the percentage, so a missing reading cannot pull the percentage down.
+- **room left** is how much those same batteries can still take to reach 100%. It is the measured capacity minus the stored energy, in watt-hours, and only the shown kWh figures are rounded.
+- A bar under the figures shows that stored energy against the room left.
+- **battery power** is the combined charge or discharge power. The label names the direction: charging, discharging, or idle (within 20 W of zero). When one battery is charging and another is discharging at the same time, both past 20 W, a line under the figure names each direction. There are no separate tiles that sit at 0 W.
 - **at the plug** appears once a smart plug is linked. The label names the battery whose plug reported that power.
 
 The bars share one kWh scale, so a longer bar is a larger battery. A line under the bars points out a wide state-of-charge gap, the battery that holds the biggest share, a battery that has faded past the Healthy band, and a round trip at least 5 points below another battery of the same model.
@@ -406,7 +408,7 @@ How it is measured:
 - A stored standby from before this rule is an average. It is dropped on the next start and measured again, so an old 18 W does not stay on the card. The daily figure on the card is this usual reading times 24 hours, not the plug's total overnight consumption.
 - Load: the two energy sensors and, when the plug has one, its power sensor are read from memory on the poll the integration already makes. There is no extra polling, and the Store is written only when a published number changes.
 
-The cards prefer the measured round trip to the implied one and say so ("at the plug"). The health card adds the usual standby draw in watts and in kWh a day at that rate. When the plug has a power sensor on the same device, the cards also show its live watts: on the health card, in the line under the battery name, and as a fourth figure on the fleet card. The plug's figure is sampled on its own schedule (every 5 s for HomeWizard), so it can differ from the battery's 30-second reading by more than the conversion loss.
+The cards prefer the measured round trip to the implied one and say so ("at the plug"). The health card adds the usual standby draw in watts and in kWh a day at that rate. When the plug has a power sensor on the same device, the cards also show its live watts: on the health card, in the line under the battery name, and as its own figure on the fleet card when that card is comparing two or more batteries. The plug's figure is sampled on its own schedule (every 5 s for HomeWizard), so it can differ from the battery's 30-second reading by more than the conversion loss.
 
 <details class="details custom-block">
 <summary>Attributes the meter adds to the usable capacity sensor</summary>
@@ -437,7 +439,8 @@ The integration serves its own frontend module, `marstek-battery-health.js`, so 
 
 **Marstek battery fleet** (`custom:marstek-battery-fleet-card`) compares every battery:
 
-- It totals usable capacity, stored energy, and battery power, and draws each pack on one kWh scale, so a longer bar is a larger battery. While some packs have no estimate, the usable and stored labels and the share line say how many batteries they cover ("2 of 3 batteries").
+- With two or more batteries it totals usable capacity, energy stored now, and the room left to 100%, and shows the capacity-weighted state of charge. A battery with no estimate yet stays out of those totals, and the labels say how many batteries they cover ("1 of 2 batteries"). A missing charge level stays out of the stored energy, the room left, and the percentage. The header counts the batteries, and says how many are online when one is not reporting. One battery hides this summary. A bar under the totals shows the stored energy and the room left for the batteries included in those two figures.
+- It draws each pack on one kWh scale, so a longer bar is a larger battery. Battery power is one figure, labelled charging, discharging, or idle. When one battery charges while another discharges, both past 20 W, both directions are written under that figure.
 - It points out the battery with the largest share, the most faded one once its measured band is Fading or Worn, a round-trip gap of 5 points or more between packs of the same model (measured at the plug or implied, never one against the other), and a state-of-charge gap of 10 points or more.
 - Each row's round trip has an info icon whose tooltip says whether it was measured at the plug (standby included) or estimated from the battery's own readings.
 - Selecting a row opens that battery's more-info dialog.

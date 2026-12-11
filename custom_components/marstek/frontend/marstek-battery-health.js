@@ -137,6 +137,11 @@ const STYLES = RESTART_STYLES + CORRECTION_STYLES + `
   .stats div { display: flex; flex-direction: column; }
   .stats dt { order: 2; font-size: 12px; color: var(--secondary-text-color); }
   .stats dd { margin: 0; font-size: 24px; line-height: 32px; font-weight: 500; }
+  .stats .split { order: 3; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--secondary-text-color); }
+  .top .count { flex: none; font-size: 13px; line-height: 22px; color: var(--secondary-text-color); white-space: nowrap; }
+  .summary { display: flex; flex-direction: column; gap: 12px; }
+  .summary .cell { height: 12px; }
+  .summary .cell::after { display: none; }
   .fleet { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .fleet button { width: 100%; display: grid; grid-template-columns: minmax(96px, 1.2fr) minmax(0, 4fr) minmax(88px, auto);
     gap: 12px; align-items: center; text-align: left; padding: 8px; margin: 0 -8px; border-radius: 10px; }
@@ -367,9 +372,12 @@ function plausibleRte(raw) {
   return value != null && value >= 50 && value <= 100 ? value : null;
 }
 
+// Below this, on one battery or on the fleet net, the flow reads as idle.
+const FLOW_IDLE_W = 20;
+
 function flowOf(model) {
-  if (model.status === "charging" || (model.power != null && model.power < -20)) return "charge";
-  if (model.status === "discharging" || (model.power != null && model.power > 20)) return "discharge";
+  if (model.status === "charging" || (model.power != null && model.power < -FLOW_IDLE_W)) return "charge";
+  if (model.status === "discharging" || (model.power != null && model.power > FLOW_IDLE_W)) return "discharge";
   return "idle";
 }
 
@@ -834,30 +842,101 @@ function plugStat(hass, models, text) {
   return [`${fmt(hass, Math.abs(watts))} W`, `${label} · ${text.plugFlow[plugFlow(watts)]}`];
 }
 
+// A missing charge level stays out of stored energy, room left, and the
+// weighted percentage. Its usable capacity still counts in the capacity total.
+// A nameplate is never filled in for a pack that is still measuring.
+function fleetEnergy(models) {
+  const measured = models.filter((model) => model.usable != null);
+  const paired = measured.filter((model) => model.stored != null);
+  const usable = sum(measured.map((model) => model.usable));
+  const basis = sum(paired.map((model) => model.usable));
+  const stored = sum(paired.map((model) => model.stored));
+  return {
+    usable,
+    stored,
+    room: basis != null && stored != null ? basis - stored : null,
+    soc: basis ? (stored / basis) * 100 : null,
+    basis,
+    measured: measured.length,
+    paired: paired.length,
+  };
+}
+
+// Offline is an unavailable entity. Unknown (still measuring, or no reading
+// yet) is not offline: the pack stays in the count the header was gated on.
+function packReporting(hass, model) {
+  const ids = [model.pack.entities.capacity, model.pack.entities.soc, model.pack.entities.power, model.pack.entities.status];
+  return ids.some((id) => {
+    const state = id && hass?.states?.[id]?.state;
+    return !!state && state !== "unavailable" && state !== "unknown";
+  });
+}
+
+function fleetFlow(models) {
+  const known = models.filter((model) => model.power != null);
+  const power = sum(known.map((model) => model.power));
+  const charging = known.filter((model) => model.power < -FLOW_IDLE_W);
+  const discharging = known.filter((model) => model.power > FLOW_IDLE_W);
+  const direction = power == null || Math.abs(power) <= FLOW_IDLE_W ? "idle" : power > 0 ? "discharge" : "charge";
+  return { power, direction, charging, discharging };
+}
+
+function statTile(value, label, extra = "") {
+  return `<div><dt>${esc(label)}</dt><dd class="num">${esc(value)}</dd>${extra}</div>`;
+}
+
+// One meter for the batteries that have both a capacity and a charge level.
+// https://www.w3.org/WAI/ARIA/apg/patterns/meter/
+function fleetBar(hass, energy, text) {
+  if (!(energy.basis > 0) || energy.stored == null) return "";
+  const stored = clamp(energy.stored, 0, energy.basis);
+  const room = energy.basis - stored;
+  const width = (wh) => `${((wh / energy.basis) * 100).toFixed(2)}%`;
+  const label = text.fleetBarLabel(kwh(hass, stored), pct(hass, energy.soc), kwh(hass, energy.basis), kwh(hass, room));
+  const meter = (value) => String(Math.round(value * 100) / 100);
+  return `<div class="cell" role="meter" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${meter(energy.basis)}" aria-valuenow="${meter(stored)}">`
+    + `<span class="seg stored" style="width:${width(stored)}"></span><span class="seg room" style="width:${width(room)}"></span></div>`;
+}
+
+function fleetSummary(hass, models, text) {
+  if (models.length < 2) return "";
+  const energy = fleetEnergy(models);
+  const flow = fleetFlow(models);
+  const cover = (count) => (count && count < models.length ? ` · ${text.ofTotal(count, models.length)}` : "");
+  let split = "";
+  if (flow.charging.length && flow.discharging.length) {
+    const chargeW = sum(flow.charging.map((model) => -model.power));
+    const dischargeW = sum(flow.discharging.map((model) => model.power));
+    split = `<span class="split num">${esc(text.fleetSplit(`${fmt(hass, chargeW)} W`, `${fmt(hass, dischargeW)} W`))}</span>`;
+  }
+  const watts = flow.power == null ? "—" : `${fmt(hass, Math.abs(flow.power))} W`;
+  const plug = plugStat(hass, models, text);
+  const tiles = [
+    statTile(kwh(hass, energy.usable), `${text.fleetUsable}${cover(energy.measured)}`),
+    statTile(kwh(hass, energy.stored), `${text.fleetStored(energy.soc == null ? "—" : pct(hass, energy.soc))}${cover(energy.paired)}`),
+    statTile(kwh(hass, energy.room), `${text.fleetRoom}${cover(energy.paired)}`),
+    statTile(watts, `${text.fleetPower} · ${text.flow[flow.direction].toLowerCase()}`, split),
+    plug ? statTile(plug[0], plug[1]) : "",
+  ].join("");
+  return `<div class="summary"><dl class="stats">${tiles}</dl>${fleetBar(hass, energy, text)}</div>`;
+}
+
+function fleetCountHtml(models, reporting, text) {
+  if (models.length < 2) return "";
+  const label = reporting === models.length ? text.fleetCount(models.length) : text.fleetOnline(reporting, models.length);
+  return `<span class="count num">${esc(label)}</span>`;
+}
+
 function fleetCardHtml(hass) {
   const text = copyFor(hass);
   const models = listPacks(hass).map((pack) => readModel(hass, pack));
   if (!models.length) return `<style>${STYLES}</style><ha-card><p class="muted">${esc(text.fleetEmpty)}</p></ha-card>`;
-  const usable = sum(models.map((model) => model.usable));
-  const stored = sum(models.map((model) => model.stored));
-  const power = sum(models.map((model) => model.power));
-  const flow = power == null ? "idle" : power > 20 ? "discharge" : power < -20 ? "charge" : "idle";
+  const reporting = models.filter((model) => packReporting(hass, model)).length;
   const scale = Math.max(...models.map((model) => Math.max(model.rated ?? 0, model.usable ?? 0))) || 1;
-  // A pack still measuring is missing from a sum, so a partial one says how many it covers.
-  const covers = (key) => {
-    const count = models.filter((model) => model[key] != null).length;
-    return count && count < models.length ? ` · ${text.ofTotal(count, models.length)}` : "";
-  };
-  const stats = [
-    [kwh(hass, usable), `${text.fleetUsable}${covers("usable")}`],
-    [kwh(hass, stored), `${text.fleetStored(usable && stored != null ? pct(hass, (stored / usable) * 100) : "—")}${covers("stored")}`],
-    [power == null ? "—" : `${fmt(hass, Math.abs(power))} W`, `${text.fleetPower} · ${text.flow[flow].toLowerCase()}`],
-    plugStat(hass, models, text),
-  ].filter(Boolean).map(([value, label]) => `<div><dt>${esc(label)}</dt><dd class="num">${esc(value)}</dd></div>`).join("");
   const insights = fleetInsights(hass, models, text).map((item) => `<li><ha-icon icon="${item.icon}"></ha-icon><span>${esc(item.text)}</span></li>`).join("");
   return `<style>${STYLES}</style><ha-card>
-    <div class="top"><ha-icon icon="mdi:home-battery-outline"></ha-icon><h2 class="name">${esc(text.fleetTitle)}</h2></div>
-    <dl class="stats">${stats}</dl>
+    <div class="top"><ha-icon icon="mdi:home-battery-outline"></ha-icon><h2 class="name">${esc(text.fleetTitle)}</h2>${fleetCountHtml(models, reporting, text)}</div>
+    ${fleetSummary(hass, models, text)}
     <ul class="fleet">${models.map((model) => fleetRow(hass, model, text, scale)).join("")}</ul>
     ${models.length > 1 ? `<p class="muted">${esc(text.fleetScale)}</p>` : ""}
     ${insights ? `<ul class="insights num">${insights}</ul>` : ""}
