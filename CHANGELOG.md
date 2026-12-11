@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.1
+
+### Patch Changes
+
+- 940ec63: Add screenshots of the combined overview on the battery fleet card.
+
 ## 1.15.0
 
 ### Minor Changes
