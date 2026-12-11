@@ -50,12 +50,7 @@ The helper text on that toggle is the whole contract: the page compares every Ma
 
 <img src="screenshots/battery-health-dashboard-desktop.png" alt="Battery health dashboard at desktop width. Your batteries totals usable energy, stored energy, battery power, and power at the plug. Venus A is still measuring. Venus E is Healthy, with a capacity bar, insights, and a weekly chart." width="840" />
 
-**Your batteries** is the fleet card:
-
-- **usable** is the sum of the estimates.
-- **stored now** is the energy in the packs, with the fleet state of charge.
-- **battery power** is the combined charge or discharge power.
-- **at the plug** appears once a smart plug is linked, and the label names which battery's plug it is.
+**Your batteries** is the fleet card. With two or more batteries it totals usable capacity, energy stored now, room left, and battery power, and it counts the batteries in the header. One battery hides that summary. While a battery has no estimate yet, the labels say how many batteries they cover. **at the plug** appears once a smart plug is linked, and the label names which battery's plug it is. What each figure means is on the [Battery health](usable-capacity.md#what-the-dashboard-shows) page.
 
 The bars share one kWh scale, so a longer bar is a larger battery. A line under the bars calls out a wide gap in state of charge.
 

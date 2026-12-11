@@ -102,7 +102,7 @@ def test_health_header_uses_the_tile_layout() -> None:
 def test_fleet_stats_share_two_columns_on_a_phone() -> None:
     """A wrapping flex row lines the second column up with the widest first cell.
 
-    On a phone the four fleet figures are a two-column grid. Wider screens keep
+    On a phone the fleet figures are a two-column grid. Wider screens keep
     the single flex row.
     """
     source = _source()

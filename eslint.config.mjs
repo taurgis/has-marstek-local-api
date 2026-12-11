@@ -16,7 +16,7 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
       // The card is already split across modules. This stops the entry file
-      // growing without a bound; 1400 is above the current 1305 lines.
+      // growing without a bound; 1400 is above the current 1384 lines.
       "max-lines": ["error", { max: 1400, skipBlankLines: false, skipComments: false }],
     },
   },
