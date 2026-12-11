@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.0
+
+### Minor Changes
+
+- 10fae39: Add a combined usable, stored, room-left, and net-power overview to the battery fleet card for two or more batteries, hide that summary when only one battery is set up, and keep a missing charge level out of the combined state of charge.
+
+### Patch Changes
+
+- 9e09fda: Fix device actions with a mistyped type running as "stop": an unknown type, an unknown option or a negative power is now rejected when the automation is checked.
+
 ## 1.14.0
 
 ### Minor Changes
