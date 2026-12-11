@@ -74,8 +74,8 @@ features:
 <figcaption>Charge, discharge, or stop from the visual automation editor.</figcaption>
 </figure>
 <figure>
-<a href="/screenshots#battery-health-sidebar-dashboard"><img src="./screenshots/battery-health-dashboard-desktop.png" alt="Battery health dashboard comparing usable capacity and state of health over time." loading="lazy" /></a>
-<figcaption>An optional battery health dashboard.</figcaption>
+<a href="/screenshots#battery-health-sidebar-dashboard"><img src="./screenshots/battery-health-fleet-overview-desktop.png" alt="Marstek battery fleet card. Your batteries counts 2 batteries and totals usable capacity, energy stored now, room left, and battery power, with a combined bar and a row for each battery." loading="lazy" /></a>
+<figcaption>A combined overview when more than one battery is set up.</figcaption>
 </figure>
 </div>
 

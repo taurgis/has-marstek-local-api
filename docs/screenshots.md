@@ -2,7 +2,7 @@
 
 This page walks through the integration the way you meet it in Home Assistant: finding the battery, reading battery health, adding the cards, linking a smart plug, driving charge and discharge, and hooking the Energy dashboard. Each step has a screenshot.
 
-The pictures use two lab batteries, **Venus E (3.0)** and **Venus A**, plus a stand-in energy meter. Your device names and numbers will differ. Venus E in these shots already has a capacity estimate. Venus A is still collecting its first runs, so you can see both states.
+The pictures use two lab batteries, **Venus E (3.0)** and **Venus A**, plus a stand-in energy meter. Your device names and numbers will differ. The fleet card pictures are the card on its own, with example readings. Two of them show both batteries with an estimate. One shows Venus A still measuring. The Home Assistant pictures keep Venus A collecting its first runs.
 
 The overview is the [README](../README.md). The calculation behind the estimate is [Battery health](usable-capacity.md#how-it-works-under-the-hood).
 
@@ -48,17 +48,29 @@ The sidebar dashboard compares every Marstek battery. It is off until you turn i
 
 The helper text on that toggle is the whole contract: the page compares every Marstek battery, it starts off, and turning it off again hides the sidebar entry and keeps the dashboard. Reload the browser if **Battery health** does not appear. In Dutch the title is **Batterijgezondheid**.
 
-<img src="screenshots/battery-health-dashboard-desktop.png" alt="Battery health dashboard at desktop width. Your batteries totals usable energy, stored energy, battery power, and power at the plug. Venus A is still measuring. Venus E is Healthy, with a capacity bar, insights, and a weekly chart." width="840" />
+**Your batteries** is the fleet card. With two or more batteries it shows a combined overview. The header counts the batteries. The figures add up usable capacity, energy stored now, room left, and battery power. One battery hides that summary. What each figure means is on the [Battery health](usable-capacity.md#what-the-dashboard-shows) page.
 
-**Your batteries** is the fleet card. With two or more batteries it totals usable capacity, energy stored now, room left, and battery power, and it counts the batteries in the header. One battery hides that summary. While a battery has no estimate yet, the labels say how many batteries they cover. **at the plug** appears once a smart plug is linked, and the label names which battery's plug it is. What each figure means is on the [Battery health](usable-capacity.md#what-the-dashboard-shows) page.
+<img src="screenshots/battery-health-fleet-overview-desktop.png" alt="Marstek battery fleet card for two batteries. The header says 2 batteries. Usable is 6.84 kWh, stored now is 4.01 kWh (59%), room left is 2.83 kWh, and battery power is 350 W discharging, with a line for charging 450 W and discharging 800 W. Venus E (3.0) at the plug is 720 W to the house. A combined bar sits above a row for Venus A, charging, and Venus E (3.0), discharging." width="840" />
 
-The bars share one kWh scale, so a longer bar is a larger battery. A line under the bars calls out a wide gap in state of charge.
+The picture is the fleet card on its own, with example readings. Venus A is charging while Venus E (3.0) discharges, so **battery power** is the net and the line under it names both directions. **at the plug** names Venus E, the battery whose plug reported that power. The bar under the figures is energy stored now against room left. The rows share one kWh scale, so a longer bar is a larger battery.
 
-Each battery card has a band: **Healthy** (90% or more), **Fading** (80% up to 90%), **Worn** (below 80%), **Measuring** until charge and discharge runs both back the estimate, or **Uncertain** while the charge-level drift is 5% or more or the runs disagree by 10% or more. Venus E on the screenshot holds **4.86 kWh**, **95%** of its **5.12 kWh** rating, with the weekly chart on the **Capacity** tab. What each insight sentence means is on the [Battery health](usable-capacity.md#what-the-dashboard-shows) page.
+On a phone the same figures sit in two columns, and each bar moves under the battery's name.
 
-On a phone the same page stacks the totals in two columns and stacks the cards.
+<img src="screenshots/battery-health-fleet-overview-mobile.png" alt="Marstek battery fleet card at phone width. The totals sit in two columns: usable and stored now, then room left and battery power, with the plug figure on the next row. Each battery's bar is under its name." width="360" />
 
-<img src="screenshots/battery-health-mobile.png" alt="Battery health dashboard at phone width. Your batteries uses two columns, and the Venus E card with its weekly chart follows below Venus A." width="280" />
+While a battery is still measuring, it stays in the header count and out of the totals. The labels then say how many batteries they cover.
+
+<img src="screenshots/battery-health-fleet-overview-partial.png" alt="Marstek battery fleet card while Venus A is still measuring. The header says 2 batteries. Usable, stored now (34%), and room left are each marked 1 of 2 batteries. Venus E (3.0) is discharging at 485 W and 34%, at 95% health." width="840" />
+
+The sidebar page places the fleet card across the top and one card per battery below it. The fleet card in this capture is an earlier layout. The combined overview is pictured above.
+
+<img src="screenshots/battery-health-dashboard-desktop.png" alt="Battery health sidebar in Home Assistant. Venus A is still measuring. Venus E is Healthy, with a capacity bar, insights, and a weekly chart. The fleet card at the top of this capture is an earlier layout." width="840" />
+
+Each battery card has a band: **Healthy** (90% or more), **Fading** (80% up to 90%), **Worn** (below 80%), **Measuring** until charge and discharge runs both back the estimate, or **Uncertain** while the charge-level drift is 5% or more or the runs disagree by 10% or more. Venus E on the sidebar capture holds **4.86 kWh**, **95%** of its **5.12 kWh** rating, with the weekly chart on the **Capacity** tab. What each insight sentence means is on the [Battery health](usable-capacity.md#what-the-dashboard-shows) page.
+
+On a phone the same page stacks the cards. The fleet card in this capture is an earlier layout.
+
+<img src="screenshots/battery-health-mobile.png" alt="Battery health sidebar at phone width. The cards are stacked, and the Venus E card with its weekly chart follows Venus A. The fleet card in this capture is an earlier layout." width="280" />
 
 ## Battery health cards on any dashboard
 
