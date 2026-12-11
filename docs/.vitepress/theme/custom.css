@@ -331,8 +331,10 @@
   background: var(--vp-c-bg-soft);
 }
 
-/* The automation editor shot is wider than 4:3; show all of it. */
-.vp-doc .mk-gallery img[src*='automation-action'] {
+/* The automation editor shot is wider than 4:3; show all of it.
+   The fleet overview is a wide card, so the same treatment keeps both rows. */
+.vp-doc .mk-gallery img[src*='automation-action'],
+.vp-doc .mk-gallery img[src*='battery-health-fleet-overview-desktop'] {
   object-fit: contain;
 }
 

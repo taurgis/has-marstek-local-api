@@ -17,11 +17,11 @@ Batteries slowly lose capacity as they age. The Battery health dashboard shows h
 
 **Why does it say Still measuring?** Both numbers stay unknown until the battery has finished a few long charge or discharge runs. That can take days, and the band waits until it has seen both. [Why that happens](#why-does-my-card-say-still-measuring) is explained further down.
 
-The screenshots on this page are from a Home Assistant setup with a Venus E (3.0) that already has an estimate and a Venus A that is still collecting runs. Your device names, wattages, and dates will differ. A phone-width view of the same dashboard is in the [visual tour](screenshots.md).
+The fleet card pictures on this page are the card on its own, with example readings for a Venus E (3.0) and a Venus A. The wide pictures are the Battery health sidebar in Home Assistant, where Venus A is still collecting runs. Your device names, wattages, and dates will differ. A phone-width view of that sidebar is in the [visual tour](screenshots.md).
 
 ## What the dashboard shows
 
-<img src="screenshots/battery-health-dashboard-desktop.png" alt="Battery health sidebar dashboard. The Your batteries card totals usable energy, energy stored now, battery power, and power at the plug. Venus A is still measuring. Venus E shows a Healthy estimate, a capacity bar, insights, and a weekly chart." width="840" />
+<img src="screenshots/battery-health-fleet-overview-desktop.png" alt="Marstek battery fleet card for two batteries. The header says 2 batteries. Usable is 6.84 kWh, stored now is 4.01 kWh (59%), room left is 2.83 kWh, and battery power is 350 W discharging, with a line for charging 450 W and discharging 800 W. Venus E (3.0) at the plug is 720 W to the house. A combined bar sits above a row for Venus A, charging, and Venus E (3.0), discharging." width="840" />
 
 **Your batteries** adds up every Marstek battery on this Home Assistant. With one battery those totals stay hidden, and the card shows that battery on its own. With two or more:
 
@@ -35,11 +35,25 @@ The screenshots on this page are from a Home Assistant setup with a Venus E (3.0
 
 The bars share one kWh scale, so a longer bar is a larger battery. A line under the bars points out a wide state-of-charge gap, the battery that holds the biggest share, a battery that has faded past the Healthy band, and a round trip at least 5 points below another battery of the same model.
 
+On the card above, Venus A is charging at 450 W and Venus E (3.0) is discharging at 800 W. **battery power** is the 350 W net, and the line under it names both directions. The plug on Venus E reads 720 W to the house.
+
+On a phone the same figures sit in two columns, and each battery's bar moves under its name.
+
+<img src="screenshots/battery-health-fleet-overview-mobile.png" alt="Marstek battery fleet card at phone width. The totals sit in two columns: usable and stored now, then room left and battery power, with the plug figure on the next row. Each battery's bar is under its name." width="360" />
+
+While a battery is still measuring, it stays in the header count and out of the totals. **usable**, **stored now**, and **room left** then say how many batteries they cover.
+
+<img src="screenshots/battery-health-fleet-overview-partial.png" alt="Marstek battery fleet card while Venus A is still measuring. The header says 2 batteries. Usable, stored now (34%), and room left are each marked 1 of 2 batteries. Venus E (3.0) is discharging at 485 W and 34%, at 95% health." width="840" />
+
+The sidebar page places **Your batteries** across the top and one card per battery below it. In this capture Venus A is still measuring, and Venus E already has an estimate. The fleet card at the top of the capture is an earlier layout. The combined overview is pictured above.
+
+<img src="screenshots/battery-health-dashboard-desktop.png" alt="Battery health sidebar in Home Assistant. Venus A is still measuring. Venus E shows a Healthy estimate, a capacity bar, insights, and a weekly chart. The fleet card at the top of this capture is an earlier layout." width="840" />
+
 Each battery card shows:
 
 - The name, whether it is charging, discharging, or idle, and the live watts. With a plug linked, the plug's watts sit on the same line.
 - A band on the right: **Healthy** (90% or more), **Fading** (80% up to 90%), **Worn** (below 80%), **Measuring** until charge and discharge runs both back the estimate, or **Uncertain** while the [charge-level drift](#corrections) is 5% or more or the runs scatter by 10% or more. A battery that reports no rating, such as the Venus E mini, gets no band.
-- One sentence that says what the battery holds against its rating. On the screenshot, Venus E holds **4.86 kWh**, **95%** of its **5.12 kWh** rating. While only one direction has runs, the sentence starts with *First estimate, from discharge runs only* (or charge runs), because that figure still leans on an assumed conversion loss.
+- One sentence that says what the battery holds against its rating. On the sidebar capture, Venus E holds **4.86 kWh**, **95%** of its **5.12 kWh** rating. While only one direction has runs, the sentence starts with *First estimate, from discharge runs only* (or charge runs), because that figure still leans on an assumed conversion loss.
 - A bar split into energy stored now, room left, and the part that has faded. The faded part appears only with a measured band and when the gap to the rating is wider than the runs disagree.
 - Short insights: how many runs the number is based on and how closely they agree (half of them lie within the stated percentage of the median), how much the weekly estimate has moved, what the round trip means per 10 kWh charged, the usual standby draw at the plug when one is linked, and how long the battery can keep going at the current power.
 - A footer with the confidence and, when something holds it down, the reason: runs in one direction only, runs that disagree, charge and discharge power that differ widely, mostly solar-charged runs, or charge-level drift.

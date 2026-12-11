@@ -277,11 +277,11 @@ Requirements, a discharge example, and the iOS update limits are on [Lock Screen
 
 ## Battery health (optional)
 
-After a few long charge or discharge runs, the integration estimates usable capacity and state of health. The same cards can go on a dashboard you already have. The sidebar page and a smart-plug meter stay off until you turn them on.
+After a few long charge or discharge runs, the integration estimates usable capacity and state of health. The same cards can go on a dashboard you already have. With two or more batteries, the fleet card adds them up. The sidebar page and a smart-plug meter stay off until you turn them on.
 
-<img src="docs/screenshots/battery-health-dashboard-desktop.png" alt="Battery health dashboard. Your batteries compares two packs on one kWh scale, with a weekly capacity chart on the battery that already has an estimate." width="640" />
+<img src="docs/screenshots/battery-health-fleet-overview-desktop.png" alt="Marstek battery fleet card. Your batteries counts 2 batteries and totals usable capacity, energy stored now, room left, and battery power, with a combined bar and a row for each battery." width="640" />
 
-The Runs tab, the Energy tab, the phone layout, and the card picker are in [Battery health](docs/usable-capacity.md) and the [visual tour](docs/screenshots.md).
+The sidebar page, the Runs tab, the Energy tab, the phone layout, and the card picker are in [Battery health](docs/usable-capacity.md) and the [visual tour](docs/screenshots.md).
 
 ## Known limitations
 
