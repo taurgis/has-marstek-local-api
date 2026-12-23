@@ -79,7 +79,6 @@ class MarstekSensorEntityDescription(SensorEntityDescription):  # type: ignore[m
         | None
     ) = None
     exists_fn: Callable[[dict[str, Any]], bool] = lambda data: True
-    last_reset_key: str | None = None
 
 
 def _value_from_data(key: str, data: dict[str, Any]) -> StateType:
@@ -737,12 +736,9 @@ def _energy_data_sensor(
         translation_key=key,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
-        state_class=(SensorStateClass.TOTAL_INCREASING if lifetime else SensorStateClass.TOTAL),
+        state_class=SensorStateClass.TOTAL_INCREASING,
         entity_registry_enabled_default=lifetime,
         suggested_display_precision=2,
-        last_reset_key=None
-        if lifetime
-        else ("energy_day_reset" if key.startswith("energy_day_") else "energy_month_reset"),
         value_fn=_energy_data_value(data_key),
     )
 

@@ -35,7 +35,7 @@ To be accepted by the Energy dashboard, a sensor must have `device_class: energy
 
 ## Why Wh instead of kWh
 
-The integration shows the existing battery and meter totals in watt-hours (Wh). 1000 Wh is 1 kWh, the unit on your electricity bill. The Energy dashboard accepts both, so you don't have to convert anything. Firmware that answers `Energy.GetData` also exposes **Total charge energy** and **Total discharge energy** in kWh. Those are the Rev 4.0 charge and discharge counters. Prefer one pair for the battery row so the same energy is not counted twice.
+The integration shows the existing battery and meter totals in watt-hours (Wh). 1000 Wh is 1 kWh, the unit on your electricity bill. The Energy dashboard accepts both, so you don't have to convert anything. Firmware that answers `Energy.GetData` also exposes **Total charge energy** and **Total discharge energy** in kWh. Those are the Rev 4.0 lifetime charge and discharge counters, with `state_class: total_increasing`. Day and month charge and discharge sensors use the same state class and start disabled. Prefer one lifetime pair for the battery row so the same energy is not counted twice.
 
 The battery itself reports some totals in other units, and those units differ between models and firmware. The integration converts each one to Wh for you.
 

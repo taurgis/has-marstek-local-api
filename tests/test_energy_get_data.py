@@ -1,4 +1,4 @@
-"""Energy.GetData conversion, period resets, and old-firmware behaviour."""
+"""Energy.GetData conversion, counter resets, and old-firmware behaviour."""
 
 from __future__ import annotations
 
@@ -8,11 +8,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.components.sensor import SensorStateClass
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import format_mac
-from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.marstek.const import DOMAIN
@@ -112,43 +111,49 @@ def test_energy_counters_convert_from_centi_kwh() -> None:
     assert converted["total_discharge"] == 184.0
 
 
-def test_lifetime_total_ignores_a_lower_reading() -> None:
-    """A lower lifetime counter keeps the previous kWh value."""
+def test_single_lifetime_glitch_keeps_the_previous_total() -> None:
+    """One 0 or missing lifetime reading is ignored when the previous total is above 0."""
     data: dict[str, Any] = {}
+    apply_energy_data(data, parse_energy_get_data({"result": ENERGY_RESULT}))
+    zero = dict(ENERGY_RESULT)
+    zero["total_charge"] = 0
+    apply_energy_data(data, parse_energy_get_data({"result": zero}))
+    assert data["energy_total_charge"] == 56.0
+
+    missing = dict(ENERGY_RESULT)
+    del missing["total_discharge"]
+    apply_energy_data(data, parse_energy_get_data({"result": missing}))
+    assert data["energy_total_discharge"] == 184.0
+
+
+def test_repeated_lower_lifetime_value_is_accepted() -> None:
+    """A repeated 0, and a lower non-zero total, replace the previous lifetime value."""
+    data: dict[str, Any] = {}
+    apply_energy_data(data, parse_energy_get_data({"result": ENERGY_RESULT}))
+    zero = dict(ENERGY_RESULT)
+    zero["total_charge"] = 0
+    apply_energy_data(data, parse_energy_get_data({"result": zero}))
+    apply_energy_data(data, parse_energy_get_data({"result": zero}))
+    assert data["energy_total_charge"] == 0.0
+
     apply_energy_data(data, parse_energy_get_data({"result": ENERGY_RESULT}))
     lower = dict(ENERGY_RESULT)
     lower["total_charge"] = 5500
     lower["day_charge"] = 1
     apply_energy_data(data, parse_energy_get_data({"result": lower}))
-    assert data["energy_total_charge"] == 56.0
+    assert data["energy_total_charge"] == 55.0
     assert data["energy_day_charge"] == 0.01
 
 
-def test_period_drop_inside_the_same_day_moves_last_reset() -> None:
-    """A day counter that falls before midnight records a new last_reset."""
-    data: dict[str, Any] = {}
-    first = dt_util.now()
-    apply_energy_data(data, parse_energy_get_data({"result": ENERGY_RESULT}), now=first)
-    later = first.replace(hour=min(first.hour + 1, 23))
-    lower = dict(ENERGY_RESULT)
-    lower["day_charge"] = 1
-    apply_energy_data(data, parse_energy_get_data({"result": lower}), now=later)
-    assert data["energy_day_charge"] == 0.01
-    assert data["energy_day_reset"] == later
-    assert data["energy_total_charge"] == 56.0
-
-
-def test_period_descriptions_use_total_and_start_disabled() -> None:
-    """Day and month sensors use total, and only lifetime sensors start enabled."""
+def test_period_descriptions_use_total_increasing_and_start_disabled() -> None:
+    """Every Energy.GetData sensor is total_increasing, and period sensors start disabled."""
     by_key = {description.key: description for description in ENERGY_DATA_SENSORS}
     for key in LIFETIME_KEYS:
         assert by_key[key].state_class is SensorStateClass.TOTAL_INCREASING
         assert by_key[key].entity_registry_enabled_default is True
-        assert by_key[key].last_reset_key is None
     for key in PERIOD_KEYS:
-        assert by_key[key].state_class is SensorStateClass.TOTAL
+        assert by_key[key].state_class is SensorStateClass.TOTAL_INCREASING
         assert by_key[key].entity_registry_enabled_default is False
-        assert by_key[key].last_reset_key in {"energy_day_reset", "energy_month_reset"}
 
 
 @pytest.mark.asyncio
@@ -231,29 +236,23 @@ async def test_energy_failure_keeps_existing_entities_available(hass: HomeAssist
 
 
 @pytest.mark.asyncio
-async def test_day_rollover_updates_last_reset(hass: HomeAssistant) -> None:
-    """A new local day moves last_reset and accepts the lower day counter."""
+async def test_day_counter_drop_is_published(hass: HomeAssistant) -> None:
+    """A lower day counter is stored so Home Assistant can see the reset."""
     entry = _entry()
     client = _client(supported=True)
     await _setup(hass, entry, client)
     coordinator = entry.runtime_data.coordinator
-    first_reset = coordinator.data["energy_day_reset"]
-    assert first_reset == dt_util.as_local(dt_util.now()).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-
     client.energy_state["energy"]["day_charge"] = 3
-    coordinator.data["energy_day_period"] = "1999-01-01"
     await coordinator.async_refresh_energy_data(force=True)
     await hass.async_block_till_done()
     assert coordinator.data["energy_day_charge"] == 0.03
-    assert coordinator.data["energy_day_reset"] >= first_reset
     assert coordinator.data["energy_total_charge"] == 56.0
+    assert "energy_day_reset" not in coordinator.data
 
 
 @pytest.mark.asyncio
-async def test_enabled_day_sensor_publishes_last_reset(hass: HomeAssistant) -> None:
-    """An enabled day sensor reports total and the period last_reset."""
+async def test_enabled_day_sensor_is_total_increasing(hass: HomeAssistant) -> None:
+    """An enabled day sensor uses total_increasing and does not set last_reset."""
     entry = _entry()
     entry.add_to_hass(hass)
     er.async_get(hass).async_get_or_create(
@@ -271,5 +270,117 @@ async def test_enabled_day_sensor_publishes_last_reset(hass: HomeAssistant) -> N
     state = hass.states.get(day_id)
     assert state is not None
     assert float(state.state) == 0.12
-    assert state.attributes.get("state_class") == SensorStateClass.TOTAL
-    assert state.attributes.get("last_reset") is not None
+    assert state.attributes.get("state_class") == SensorStateClass.TOTAL_INCREASING
+    assert "last_reset" not in state.attributes
+
+
+def _energy_calls(client: Any) -> int:
+    return sum(
+        1
+        for call in client.send_request.await_args_list
+        if json.loads(call.args[0]).get("method") == CMD_ENERGY_GET_DATA
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", [-32601, 424, 425])
+async def test_later_unsupported_error_stops_energy_polling(hass: HomeAssistant, code: int) -> None:
+    """A later method-not-found, 424, or 425 marks Energy.GetData unsupported."""
+    entry = _entry()
+    client = _client(supported=True)
+    await _setup(hass, entry, client)
+    coordinator = entry.runtime_data.coordinator
+
+    async def unsupported(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method == CMD_ENERGY_GET_DATA:
+            return {"id": 1, "error": {"code": code, "message": "unsupported"}}
+        return {"result": {"set_result": True}}
+
+    client.send_request = AsyncMock(side_effect=unsupported)
+    await coordinator.async_refresh_energy_data(force=True)
+    assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.UNSUPPORTED
+    calls = _energy_calls(client)
+    coordinator._last_energy_fetch = None
+    await coordinator.async_refresh_energy_data(force=True)
+    assert _energy_calls(client) == calls
+    assert coordinator.data["energy_total_charge"] == 56.0
+
+
+@pytest.mark.asyncio
+async def test_transient_energy_error_uses_phase1_backoff(hass: HomeAssistant) -> None:
+    """A -32602 or timeout waits for the phase-1 backoff before the next read."""
+    entry = _entry()
+    client = _client(supported=True)
+    await _setup(hass, entry, client)
+    coordinator = entry.runtime_data.coordinator
+
+    async def invalid(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method == CMD_ENERGY_GET_DATA:
+            return {"id": 1, "error": {"code": -32602, "message": "Invalid params"}}
+        return {"result": {"set_result": True}}
+
+    client.send_request = AsyncMock(side_effect=invalid)
+    await coordinator.async_refresh_energy_data(force=True)
+    assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.SUPPORTED
+    assert coordinator._energy_failures == 1
+    calls = _energy_calls(client)
+    await coordinator.async_refresh_energy_data(force=False)
+    assert _energy_calls(client) == calls
+
+    async def timeout(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method == CMD_ENERGY_GET_DATA:
+            raise TimeoutError
+        return {"result": {"set_result": True}}
+
+    client.send_request = AsyncMock(side_effect=timeout)
+    coordinator._energy_next_at = 0.0
+    await coordinator.async_refresh_energy_data(force=False)
+    assert coordinator._energy_failures == 2
+    assert coordinator._energy_backoff == 600.0
+    assert coordinator.data["energy_total_charge"] == 56.0
+
+
+@pytest.mark.asyncio
+async def test_three_energy_failures_clear_period_totals(hass: HomeAssistant) -> None:
+    """Three failed reads clear day and month totals and keep the lifetime total."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        domain="sensor",
+        platform=DOMAIN,
+        unique_id=_unique_id("energy_day_charge"),
+        config_entry=entry,
+        disabled_by=None,
+    )
+    client = _client(supported=True)
+    await _setup(hass, entry, client)
+    coordinator = entry.runtime_data.coordinator
+    day_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, _unique_id("energy_day_charge")
+    )
+    battery_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, _unique_id("battery_soc"))
+    assert day_id is not None and battery_id is not None
+
+    async def invalid(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method == CMD_ENERGY_GET_DATA:
+            return {"id": 1, "error": {"code": -32602, "message": "Invalid params"}}
+        return {"result": {"set_result": True}}
+
+    client.send_request = AsyncMock(side_effect=invalid)
+    for _ in range(3):
+        await coordinator.async_refresh_energy_data(force=True)
+    await hass.async_block_till_done()
+
+    assert coordinator.data["energy_day_charge"] is None
+    assert coordinator.data["energy_mon_charge"] is None
+    assert coordinator.data["energy_total_charge"] == 56.0
+    assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.NO_REPLY
+    assert hass.states.get(day_id).state == STATE_UNKNOWN
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(battery_id).state != STATE_UNAVAILABLE
+    assert coordinator.last_update_success is True

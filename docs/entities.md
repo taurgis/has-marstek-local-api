@@ -153,18 +153,18 @@ These appear only when the battery answers `Sys.GetInfo`. The integration reads 
 
 ### Energy.GetData sensors
 
-These appear only when the battery answers `Energy.GetData`. The integration reads that method every 5 minutes. Counters arrive in 0.01 kWh and are shown in kWh. A failed read keeps the last values and does not make the other entities unavailable. The method reports charge and discharge only. Solar and grid totals stay on the existing `ES.GetStatus` sensors.
+These appear only when the battery answers `Energy.GetData`. The integration reads that method every 5 minutes. Counters arrive in 0.01 kWh and are shown in kWh. A failed read does not make the other entities unavailable. The method reports charge and discharge only. Solar and grid totals stay on the existing `ES.GetStatus` sensors.
 
 | Entity name | Key | Unit | State class | Default |
 |---|---|---|---|---|
 | Total charge energy | `energy_total_charge` | kWh | `total_increasing` | Enabled |
 | Total discharge energy | `energy_total_discharge` | kWh | `total_increasing` | Enabled |
-| Daily charge energy | `energy_day_charge` | kWh | `total` | Disabled |
-| Daily discharge energy | `energy_day_discharge` | kWh | `total` | Disabled |
-| Monthly charge energy | `energy_mon_charge` | kWh | `total` | Disabled |
-| Monthly discharge energy | `energy_mon_discharge` | kWh | `total` | Disabled |
+| Daily charge energy | `energy_day_charge` | kWh | `total_increasing` | Disabled |
+| Daily discharge energy | `energy_day_discharge` | kWh | `total_increasing` | Disabled |
+| Monthly charge energy | `energy_mon_charge` | kWh | `total_increasing` | Disabled |
+| Monthly discharge energy | `energy_mon_discharge` | kWh | `total_increasing` | Disabled |
 
-Lifetime totals start enabled and can be used on the Energy dashboard. A lower lifetime reading is ignored so the total stays monotonic. Day and month totals start disabled. They use `state_class: total` and update `last_reset` when the day or month rolls over, or when the counter falls inside the same period. `total_increasing` would also fit a counter that resets to zero, but `total` with `last_reset` records the reset moment instead of inferring it from a drop.
+Lifetime totals start enabled and can be used on the Energy dashboard. One 0 or missing lifetime reading is ignored when the previous total is above 0. The same reading is accepted when the next read repeats it. A lower non-zero lifetime total is stored, and Home Assistant treats a large drop on a `total_increasing` sensor as a meter reset. Day and month totals start disabled. They also use `total_increasing`, so a drop when the device counter resets is the reset Home Assistant records. After 3 failed `Energy.GetData` reads while the battery still answers the other polls, day and month sensors become unknown and the lifetime totals keep their last value. A later `Method not found`, `424`, or `425` marks the read unsupported and stops polling it. A timeout or `-32602` waits for the same backoff as the capability probe.
 
 ## Battery low and charging
 

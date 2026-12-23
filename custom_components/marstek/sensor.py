@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorEntity
@@ -173,15 +172,6 @@ class MarstekSensor(MarstekEntity, RestoreSensor, SensorEntity):
         return self.entity_description.attributes_fn(
             self.coordinator, self._device_info, self._config_entry
         )
-
-    @property
-    def last_reset(self) -> datetime | None:
-        """Return the period start for a day or month Energy.GetData total."""
-        key = self.entity_description.last_reset_key
-        if key is None or self.coordinator.data is None:
-            return None
-        value = self.coordinator.data.get(key)
-        return value if isinstance(value, datetime) else None
 
 
 async def async_setup_entry(
