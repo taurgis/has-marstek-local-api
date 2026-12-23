@@ -24,6 +24,7 @@ from .const import (
     CMD_PV_GET_STATUS,
     CMD_SYS_GET_INFO,
     CMD_TIME_GET,
+    CMD_TIME_SET,
     CMD_WIFI_STATUS,
 )
 from .validators import MAX_JSON_RPC_ID, ValidationError, json_dumps_wire, validate_command
@@ -231,6 +232,11 @@ def get_err(device_id: int = 0) -> str:
 def get_time(device_id: int = 0) -> str:
     """Create a Time.Get command."""
     return build_command(CMD_TIME_GET, {"id": device_id})
+
+
+def set_time(params: dict[str, int]) -> str:
+    """Create a Time.Set command from year, month, day, hour, minute, second."""
+    return build_command(CMD_TIME_SET, dict(params))
 
 
 def get_em_status(device_id: int = 0) -> str:

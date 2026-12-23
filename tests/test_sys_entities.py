@@ -241,6 +241,7 @@ async def test_destructive_sys_methods_are_not_exposed(hass: HomeAssistant) -> N
     assert "Reset.Factory" not in VALID_METHODS
     assert "number" in {platform.value for platform in PLATFORMS}
     assert "switch" in {platform.value for platform in PLATFORMS}
+    assert "button" in {platform.value for platform in PLATFORMS}
 
     entry = _config_entry()
     await _setup_entry(hass, entry)

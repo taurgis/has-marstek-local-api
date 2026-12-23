@@ -48,10 +48,10 @@ def _wh_to_centi_kwh(watt_hours: Any) -> int:
 class Rev40State:
     """Mutable Rev 4.0 settings remembered by one mock device."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock_offset_seconds: float = 0) -> None:
         self.set_ver = 0
         self.max_charge_power = 2500
-        self.clock_offset = timedelta(0)
+        self.clock_offset = timedelta(seconds=clock_offset_seconds)
         self.reboot_type: int | None = None
         self._err_ticks = 0
         # None keeps the alternating spec example. A set value is returned as-is.

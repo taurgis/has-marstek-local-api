@@ -31,6 +31,7 @@ from .const import (
     CMD_PV_GET_STATUS,
     CMD_SYS_GET_INFO,
     CMD_TIME_GET,
+    CMD_TIME_SET,
     CMD_WIFI_STATUS,
     DOD_MAX_VALUE,
     DOD_MIN_VALUE,
@@ -294,6 +295,11 @@ VALID_METHODS: dict[str, MethodSpec] = {
         method=CMD_TIME_GET,
         required_params=frozenset(),
         optional_params=frozenset({"id"}),
+    ),
+    CMD_TIME_SET: MethodSpec(
+        method=CMD_TIME_SET,
+        required_params=frozenset({"year", "month", "day", "hour", "minute", "second"}),
+        is_write_command=True,
     ),
 }
 
@@ -811,6 +817,27 @@ def validate_params(method: str, params: dict[str, Any]) -> None:
         )
     elif method == CMD_LED_CTRL:
         validate_sys_flag(params["state"], "state", frozenset({LED_OFF, LED_ON}))
+    elif method == CMD_TIME_SET:
+        validate_time_set(params)
+
+
+def validate_time_set(params: dict[str, Any]) -> None:
+    """Validate a Time.Set clock. The Rev 4.0 document has no timezone field."""
+    ranges = {
+        "year": (2000, 2099),
+        "month": (1, 12),
+        "day": (1, 31),
+        "hour": (0, 23),
+        "minute": (0, 59),
+        "second": (0, 59),
+    }
+    for field, (low, high) in ranges.items():
+        value = params[field]
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise ValidationError(
+                f"{field} must be an integer from {low} to {high}",
+                field,
+            )
 
 
 def validate_command(command: dict[str, Any]) -> None:

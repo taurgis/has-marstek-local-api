@@ -130,6 +130,27 @@ def test_firmware_152_energy_day_counter_resets_on_the_next_day() -> None:
     assert rolled.mon_charge == 0
 
 
+def test_firmware_152_clock_offset_shifts_time_get() -> None:
+    """Firmware 152 can start with a clock offset that Time.Set then replaces."""
+    device = MockMarstekDevice(
+        simulate=False,
+        device_config={"device": "VenusE 3.0", "ver": 152, "clock_offset": 120},
+    )
+    before = parse_time_get(device.build_response(1, "Time.Get", {"id": 0}))
+    assert before.second is not None
+    assert device.rev40.clock_offset.total_seconds() == 120
+    written = device.build_response(
+        2,
+        "Time.Set",
+        {"year": 2026, "month": 11, "day": 13, "hour": 17, "minute": 10, "second": 0},
+    )
+    assert written is not None
+    assert written["result"]["set_result"] is True
+    clock = parse_time_get(device.build_response(3, "Time.Get", {"id": 0}))
+    assert clock.year == 2026
+    assert clock.hour == 17
+
+
 def test_silent_firmware_drops_unknown_rev40_methods() -> None:
     """A mock that drops unknown methods stays silent on Rev 4.0 reads."""
     device = MockMarstekDevice(

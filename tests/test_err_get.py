@@ -135,10 +135,46 @@ def test_apply_err_get_formats_hex_and_counts_active_codes() -> None:
     assert data["err_active_count"] == 0
 
 
+def test_apply_err_get_clears_unreadable_present_field() -> None:
+    """A present but unreadable field becomes unknown and cannot keep Fault on."""
+    data: dict[str, Any] = {}
+    assert apply_err_get(data, {"result": FAULT_RESULT})
+    assert data["err_fault"] is True
+    assert apply_err_get(
+        data,
+        {
+            "result": {
+                "id": 0,
+                "EMS_ERR": "nope",
+                "BMS_ERR": "0x0",
+                "INV_ERR": "0x0",
+                "MPPT_ERR": "0x0",
+            }
+        },
+    )
+    assert data["err_ems"] is None
+    assert data["err_active_count"] == 0
+    assert data["err_fault"] is False
+
+
+def test_apply_err_get_ignores_negative_codes() -> None:
+    """A negative code is stored and is not counted as an active fault."""
+    data: dict[str, Any] = {}
+    assert apply_err_get(
+        data,
+        {"result": {"id": 0, "EMS_ERR": -1, "BMS_ERR": 0, "INV_ERR": 0, "MPPT_ERR": 0}},
+    )
+    assert data["err_ems"] == "0x-1"
+    assert data["err_active_count"] == 0
+    assert data["err_fault"] is False
+
+
 def test_raw_code_sensors_start_disabled_and_fault_starts_enabled() -> None:
     """Fault is the default signal. Raw codes stay off the device page."""
     assert FAULT_BINARY_SENSOR.entity_registry_enabled_default is True
     assert FAULT_BINARY_SENSOR.device_class == "problem"
+    # Fault stays on the device page as the automation signal, like Battery low.
+    assert FAULT_BINARY_SENSOR.entity_category is None
     for description in ERR_GET_SENSORS:
         assert description.entity_registry_enabled_default is False
         assert description.entity_category == "diagnostic"

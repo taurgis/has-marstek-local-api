@@ -21,6 +21,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
+    UnitOfTime,
 )
 from homeassistant.helpers.typing import StateType
 
@@ -800,6 +801,30 @@ ENERGY_DATA_SENSORS: tuple[MarstekSensorEntityDescription, ...] = (
     _energy_data_sensor("energy_day_discharge", "energy_day_discharge", lifetime=False),
     _energy_data_sensor("energy_mon_charge", "energy_mon_charge", lifetime=False),
     _energy_data_sensor("energy_mon_discharge", "energy_mon_discharge", lifetime=False),
+)
+
+
+def _clock_offset_value(
+    coordinator: MarstekDataUpdateCoordinator,
+    _info: dict[str, Any],
+    _entry: ConfigEntry | None,
+) -> StateType:
+    """Read the clock offset from coordinator data."""
+    return _value_from_data("clock_offset", coordinator.data or {})
+
+
+# Created only after the Rev 4.0 probe says Time.Get is supported.
+# Enabled by default: a drifting clock is useful on the device page, and the
+# read runs every 15 minutes rather than on the fast poll.
+CLOCK_OFFSET_SENSOR = MarstekSensorEntityDescription(
+    key="clock_offset",
+    translation_key="clock_offset",
+    native_unit_of_measurement=UnitOfTime.SECONDS,
+    device_class=SensorDeviceClass.DURATION,
+    state_class=SensorStateClass.MEASUREMENT,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    suggested_display_precision=0,
+    value_fn=_clock_offset_value,
 )
 
 

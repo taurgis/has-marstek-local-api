@@ -184,6 +184,16 @@
               "plug_energy_in": "Totale-energiesensor die telt wat de stekker aan de batterij levert tijdens laden of stand-by. Op een HomeWizard-socket is dit Energie-import.",
               "plug_energy_out": "Totale-energiesensor die telt wat de batterij via de stekker teruglevert. Op een HomeWizard-socket is dit Energie-export; die staat uit tot je hem inschakelt op de apparaatpagina van de socket."
             }
+          },
+          "clock_settings": {
+            "name": "Klok",
+            "description": "De batterijklok wordt behandeld als de lokale tijd van Home Assistant. Het Rev 4.0-document heeft geen tijdzoneveld.",
+            "data": {
+              "sync_clock_at_setup": "Klok synchroniseren bij starten"
+            },
+            "data_description": {
+              "sync_clock_at_setup": "Aan: zet de batterijklok één keer op de lokale tijd van Home Assistant wanneer de integratie start of herlaadt, als de batterij Time.Set ondersteunt. Een fout wordt alleen gelogd. Uit: laat de batterijklok ongewijzigd. Standaard aan."
+            }
           }
         }
       }
@@ -438,6 +448,9 @@
       },
       "err_active_count": {
         "name": "Aantal actieve fouten"
+      },
+      "clock_offset": {
+        "name": "Klokafwijking"
       }
     },
     "select": {
@@ -487,6 +500,11 @@
       },
       "panel_led": {
         "name": "Paneel-led"
+      }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Klok synchroniseren"
       }
     }
   },
@@ -654,6 +672,9 @@
     },
     "sys_write_invalid": {
       "message": "Ongeldige instelling: {error}"
+    },
+    "clock_sync_failed": {
+      "message": "Kon de batterijklok niet instellen"
     },
     "unsupported_device": {
       "message": "Ondersteuning voor Venus E 2.0 is experimenteel. Bevestig het apparaat om het toe te voegen."

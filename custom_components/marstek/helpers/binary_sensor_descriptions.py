@@ -78,7 +78,10 @@ BINARY_SENSORS: tuple[MarstekBinarySensorEntityDescription, ...] = (
 )
 
 # Created only after the Rev 4.0 probe says Err.Get is supported.
-# On means at least one reported code is not zero.
+# On means at least one reported code is greater than zero.
+# No entity_category: Fault is the automation signal and stays on the
+# device page, the same way Battery low does. Diagnostic would hide it
+# with the rarely used readings.
 FAULT_BINARY_SENSOR = MarstekBinarySensorEntityDescription(
     key="fault",
     translation_key="fault",

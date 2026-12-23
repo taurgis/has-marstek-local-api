@@ -284,6 +284,9 @@
       },
       "max_charge_power": {
         "default": "mdi:battery-charging"
+      },
+      "clock_offset": {
+        "default": "mdi:clock-outline"
       }
     },
     "binary_sensor": {
@@ -345,6 +348,11 @@
           "on": "mdi:led-on",
           "off": "mdi:led-off"
         }
+      }
+    },
+    "button": {
+      "sync_clock": {
+        "default": "mdi:clock-check-outline"
       }
     }
   }
