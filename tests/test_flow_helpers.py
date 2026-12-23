@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigEntryState
@@ -181,6 +182,32 @@ async def test_loaded_entry_leaves_the_reload_to_its_listener(
 
     with patch.object(hass.config_entries, "async_schedule_reload") as schedule:
         async_apply_entry_update(hass, entry, {**entry.data, "host": "192.168.1.201"})
+
+    assert entry.data["host"] == "192.168.1.201"
+    schedule.assert_not_called()
+
+
+async def test_loaded_entry_ignores_state_after_the_listener_starts_unload(
+    hass: HomeAssistant,
+) -> None:
+    """The listener owns the reload even if it has already left LOADED.
+
+    Home Assistant starts that listener before ``async_update_entry`` returns.
+    A reload that yields while unloading must not look like an entry with no
+    listener, or the flow schedules a second reload.
+    """
+    entry = _entry_with_host(hass, "192.168.1.200")
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+
+    async def _listener(_hass: HomeAssistant, updated: MockConfigEntry) -> None:
+        updated.mock_state(hass, ConfigEntryState.UNLOAD_IN_PROGRESS)
+        await asyncio.sleep(0)
+
+    entry.add_update_listener(_listener)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as schedule:
+        async_apply_entry_update(hass, entry, {**entry.data, "host": "192.168.1.201"})
+        await hass.async_block_till_done()
 
     assert entry.data["host"] == "192.168.1.201"
     schedule.assert_not_called()
