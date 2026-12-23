@@ -138,6 +138,23 @@ def _summarize_command_stats(stats: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
+def _rev40_diagnostics(coordinator: Any, profile: Any) -> dict[str, Any]:
+    """Return cached Rev 4.0 verdicts, or an empty snapshot before setup."""
+    cache = getattr(coordinator, "rev40", None)
+    diagnostics = getattr(cache, "diagnostics", None)
+    if callable(diagnostics):
+        snapshot = diagnostics(profile)
+        if isinstance(snapshot, dict):
+            return snapshot
+    return {
+        "firmware_version": getattr(profile, "firmware_version", None),
+        "probed": False,
+        "skip_reason": None,
+        "methods": {},
+        "writes": {},
+    }
+
+
 def _scanner_diagnostics(entry_id: str) -> dict[str, Any]:
     """Return the scanner's last-scan snapshot, if the singleton exists.
 
@@ -243,6 +260,7 @@ async def async_get_config_entry_diagnostics(
         },
         "device_info": async_redact_data(device_info, TO_REDACT),
         "firmware_profile": firmware_profile_diagnostics(profile),
+        "rev40_capabilities": _rev40_diagnostics(coordinator, profile),
         "polling_config": polling_config,
         "coordinator": {
             "last_update_success": coordinator.last_update_success,

@@ -67,6 +67,7 @@ from .handlers import (
     handle_wifi_set_config,
 )
 from .plug_server import PlugServer
+from .rev40 import REV40_METHODS, Rev40State, handle_rev40, remember_set_ver, supports_rev40
 from .simulators import BatterySimulator
 from .simulators.plug import PlugReading
 from .simulators.restart import (
@@ -213,6 +214,7 @@ class MockMarstekDevice:
         self.dod_value: int | None = None
         self.ble_advertising: int | None = None
         self.led_state: int | None = None
+        self.rev40 = Rev40State()
         self._status_thread: threading.Thread | None = None
         self._dropped: Counter[str] = Counter()
         self._last_drop_sender = "unknown"
@@ -764,7 +766,26 @@ class MockMarstekDevice:
                 return handle_method_not_found(request_id, src)
             if method == "Reset.Factory" and params.get("type") == 1:
                 self.set_energy_totals()
+            if method == "Set.Ver" and supports_rev40(self.profile):
+                remember_set_ver(self.rev40, params)
             return handle_sys_write(request_id, src)
+
+        elif method in REV40_METHODS:
+            if not supports_rev40(self.profile):
+                return handle_method_not_found(request_id, src)
+            firmware_ver = self.profile.firmware_version or 0
+            return handle_rev40(
+                method,
+                request_id,
+                src,
+                params,
+                state,
+                self.rev40,
+                dod=self.dod_value,
+                ble_advertising=self.ble_advertising,
+                led_state=self.led_state,
+                firmware_ver=firmware_ver,
+            )
 
         sys_supported = {
             CMD_DOD_SET: self.profile.supports_sys_dod,

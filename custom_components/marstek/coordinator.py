@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -55,6 +55,10 @@ from .helpers.restart_detector import (
     RESTARTS_STORE_KEY,
     RestartDetector,
     restart_attributes,
+)
+from .helpers.rev40_capabilities import (
+    Rev40CapabilityCache,
+    async_probe_rev40_capabilities,
 )
 from .pymarstek import MarstekUDPClient
 from .scanner import MarstekScanner
@@ -124,6 +128,8 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._restarts = RestartDetector()
         # Round trip and standby from a linked energy meter, when one is set.
         self._plug: PlugRoundTrip | None = None
+        # Rev 4.0 read verdicts, filled at setup and retried while unknown.
+        self.rev40 = Rev40CapabilityCache()
 
         # Get configured fast polling interval
         fast_interval = config_entry.options.get(
@@ -465,6 +471,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # the sensors keep their last estimate. The capacity estimator
             # treats that poll as a hole and leaves the open window alone.
             await self._async_record_capacity(device_status, previous_status=self.data)
+            await self._async_retry_rev40_probes()
 
             return device_status
         except (TimeoutError, OSError, ValueError) as err:
@@ -610,6 +617,29 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             translation_key="cannot_connect",
             translation_placeholders={"host": self.device_ip, "error": error},
             data={"entry_id": self._entry.entry_id},
+        )
+
+    async def _async_retry_rev40_probes(self) -> None:
+        """Retry Rev 4.0 reads that timed out, one method at a time."""
+        if self._entry.state is not ConfigEntryState.LOADED or not self.rev40.needs_retry():
+            return
+        previous = self.rev40.signature()
+        await async_probe_rev40_capabilities(
+            self.udp_client,
+            self._entry,
+            self.profile,
+            self.rev40,
+            pause=False,
+        )
+        if self.rev40.signature() == previous or self.rev40.needs_retry():
+            return
+        _LOGGER.info(
+            "Rev 4.0 capabilities changed for %s after a retry; reloading",
+            self.device_ip,
+        )
+        self.hass.async_create_task(
+            self.hass.config_entries.async_reload(self._entry.entry_id),
+            f"Marstek Rev 4.0 capability reload {self._entry.entry_id}",
         )
 
     def _clear_connection_issue(self) -> None:

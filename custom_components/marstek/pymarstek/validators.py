@@ -22,11 +22,15 @@ from .const import (
     CMD_DISCOVER,
     CMD_DOD_SET,
     CMD_EM_STATUS,
+    CMD_ENERGY_GET_DATA,
+    CMD_ERR_GET,
     CMD_ES_MODE,
     CMD_ES_SET_MODE,
     CMD_ES_STATUS,
     CMD_LED_CTRL,
     CMD_PV_GET_STATUS,
+    CMD_SYS_GET_INFO,
+    CMD_TIME_GET,
     CMD_WIFI_STATUS,
     DOD_MAX_VALUE,
     DOD_MIN_VALUE,
@@ -270,6 +274,26 @@ VALID_METHODS: dict[str, MethodSpec] = {
         method=CMD_LED_CTRL,
         required_params=frozenset({"state"}),
         is_write_command=True,
+    ),
+    CMD_SYS_GET_INFO: MethodSpec(
+        method=CMD_SYS_GET_INFO,
+        required_params=frozenset(),
+        optional_params=frozenset({"id"}),
+    ),
+    CMD_ENERGY_GET_DATA: MethodSpec(
+        method=CMD_ENERGY_GET_DATA,
+        required_params=frozenset(),
+        optional_params=frozenset({"id"}),
+    ),
+    CMD_ERR_GET: MethodSpec(
+        method=CMD_ERR_GET,
+        required_params=frozenset(),
+        optional_params=frozenset({"id"}),
+    ),
+    CMD_TIME_GET: MethodSpec(
+        method=CMD_TIME_GET,
+        required_params=frozenset(),
+        optional_params=frozenset({"id"}),
     ),
 }
 

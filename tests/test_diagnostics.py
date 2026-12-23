@@ -85,6 +85,7 @@ async def test_async_get_config_entry_diagnostics(
     assert "coordinator" in result
     assert "coordinator_data" in result
     assert "scanner" in result
+    assert "rev40_capabilities" in result
     assert "last_exception" in result
     assert result["scanner"] == {"initialized": False}
 

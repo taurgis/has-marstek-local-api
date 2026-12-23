@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -78,6 +79,20 @@ def mock_config_entry() -> MockConfigEntry:
     )
 
 
+_REV40_READ_METHODS = frozenset({"Sys.GetInfo", "Energy.GetData", "Err.Get", "Time.Get"})
+
+
+async def _default_send_request(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+    """Answer Rev 4.0 probes as method-not-found; other calls succeed."""
+    try:
+        method = json.loads(message).get("method")
+    except (TypeError, ValueError, AttributeError):
+        method = None
+    if method in _REV40_READ_METHODS:
+        return {"id": 1, "error": {"code": -32601, "message": "Method not found"}}
+    return {"result": {}}
+
+
 def create_mock_client(
     status: dict[str, Any] | Exception | None = None,
     setup_error: Exception | None = None,
@@ -121,7 +136,7 @@ def create_mock_client(
         client.send_request = AsyncMock(side_effect=send_request_error)
         client.fetch_es_mode = AsyncMock(return_value=None)
     else:
-        client.send_request = AsyncMock(return_value={"result": {}})
+        client.send_request = AsyncMock(side_effect=_default_send_request)
         client.fetch_es_mode = AsyncMock(return_value={"device_mode": "auto"})
 
     if isinstance(status, Exception):

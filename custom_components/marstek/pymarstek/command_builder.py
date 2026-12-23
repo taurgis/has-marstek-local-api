@@ -15,11 +15,15 @@ from .const import (
     CMD_DISCOVER,
     CMD_DOD_SET,
     CMD_EM_STATUS,
+    CMD_ENERGY_GET_DATA,
+    CMD_ERR_GET,
     CMD_ES_MODE,
     CMD_ES_SET_MODE,
     CMD_ES_STATUS,
     CMD_LED_CTRL,
     CMD_PV_GET_STATUS,
+    CMD_SYS_GET_INFO,
+    CMD_TIME_GET,
     CMD_WIFI_STATUS,
 )
 from .validators import MAX_JSON_RPC_ID, ValidationError, json_dumps_wire, validate_command
@@ -207,6 +211,26 @@ def get_wifi_status(device_id: int = 0) -> str:
     """
     # Validation happens in build_command via validate_command
     return build_command(CMD_WIFI_STATUS, {"id": device_id})
+
+
+def get_sys_info(device_id: int = 0) -> str:
+    """Create a Sys.GetInfo command."""
+    return build_command(CMD_SYS_GET_INFO, {"id": device_id})
+
+
+def get_energy_data(device_id: int = 0) -> str:
+    """Create an Energy.GetData command."""
+    return build_command(CMD_ENERGY_GET_DATA, {"id": device_id})
+
+
+def get_err(device_id: int = 0) -> str:
+    """Create an Err.Get command."""
+    return build_command(CMD_ERR_GET, {"id": device_id})
+
+
+def get_time(device_id: int = 0) -> str:
+    """Create a Time.Get command."""
+    return build_command(CMD_TIME_GET, {"id": device_id})
 
 
 def get_em_status(device_id: int = 0) -> str:

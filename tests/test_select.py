@@ -177,13 +177,18 @@ async def test_select_mode_command_failure_retries(hass: HomeAssistant, mock_con
 
     client = _mock_client(status=status)
     # Setup succeeds (first call), then 2 failures + 1 success for retries
-    client.send_request = AsyncMock(
-        side_effect=[
-            TimeoutError("timeout"),  # First attempt fails
-            TimeoutError("timeout"),  # Second attempt fails
-            {"result": {}},  # Third attempt succeeds
-        ]
-    )
+    attempts = {"writes": 0}
+
+    async def send_request_side_effect(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method in {"Sys.GetInfo", "Energy.GetData", "Err.Get", "Time.Get"}:
+            return {"id": 1, "error": {"code": -32601, "message": "Method not found"}}
+        attempts["writes"] += 1
+        if attempts["writes"] < 3:
+            raise TimeoutError("timeout")
+        return {"result": {}}
+
+    client.send_request = AsyncMock(side_effect=send_request_side_effect)
 
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
@@ -200,8 +205,9 @@ async def test_select_mode_command_failure_retries(hass: HomeAssistant, mock_con
             blocking=True,
         )
 
-        # Should have called 3 retries (setup uses fetch_es_mode)
-        assert client.send_request.call_count == 3
+        # Four Rev 4.0 probes at setup, then 3 write retries
+        assert attempts["writes"] == 3
+        assert client.send_request.call_count == 7
 
 
 async def test_select_mode_all_retries_fail(hass: HomeAssistant, mock_config_entry):

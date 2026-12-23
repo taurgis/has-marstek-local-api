@@ -42,6 +42,7 @@ from .helpers.domain_data import MARSTEK_DATA, peek_domain_data
 from .helpers.entry_metadata import async_refresh_entry_from_unicast
 from .helpers.flow_helpers import get_unique_id_from_device_info
 from .helpers.number_descriptions import NUMBER_ENTITIES
+from .helpers.rev40_capabilities import async_probe_rev40_capabilities
 from .helpers.switch_descriptions import SWITCH_ENTITIES
 from .helpers.udp_clients import (
     ACTIVE_ENTRY_STATES,
@@ -604,6 +605,16 @@ async def _async_setup_entry_with_client(
         entry,
         udp_client,
         device_info_dict,
+    )
+
+    # Probe Rev 4.0 reads once per setup/reload. Later phases read the cache;
+    # this phase does not create entities from it.
+    await async_probe_rev40_capabilities(
+        udp_client,
+        entry,
+        coordinator.profile,
+        coordinator.rev40,
+        pause=False,
     )
 
     # Drop stale capability-gated registry entries before platforms re-add

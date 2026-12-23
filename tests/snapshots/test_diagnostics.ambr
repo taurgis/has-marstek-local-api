@@ -88,6 +88,15 @@
       'request_timeout': 10.0,
       'udp_rate_limit_bypassed': False,
     }),
+    'rev40_capabilities': dict({
+      'firmware_version': 1,
+      'methods': dict({
+      }),
+      'probed': False,
+      'skip_reason': None,
+      'writes': dict({
+      }),
+    }),
     'scanner': dict({
       'initialized': False,
     }),
