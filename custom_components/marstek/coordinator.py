@@ -37,6 +37,7 @@ from .const import (
     DEFAULT_UDP_PORT,
     DOMAIN,
     ENERGY_DATA_POLL_INTERVAL,
+    ENERGY_LIFETIME_STALE_SECONDS,
     INITIAL_SETUP_REQUEST_DELAY,
     SYS_INFO_POLL_INTERVAL,
     WIFI_STATUS_KEYS,
@@ -49,6 +50,7 @@ from .helpers.energy_data import (
     apply_energy_data,
     async_fetch_energy_data,
     carry_energy_data,
+    clear_lifetime_energy,
     clear_period_energy,
     energy_data_readable,
     energy_getdata_supported,
@@ -137,6 +139,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._energy_failures = 0
         self._energy_backoff = RETRY_BACKOFF_INITIAL
         self._energy_next_at = 0.0
+        self._last_energy_success_at: float | None = None
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -483,6 +486,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise_if_invalid_status(current_ip, device_status, _LOGGER)
             await self._async_poll_sys_info(device_status, current_ip, current_port)
             await self._async_poll_energy_data(device_status, current_ip, current_port)
+            self._expire_stale_lifetime(device_status)
             _LOGGER.debug(
                 "Device %s poll done: SOC %s%%, Power %sW, Mode %s, Status %s "
                 "(pv=%s, wifi=%s, bat=%s)",
@@ -764,6 +768,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 data = dict(self.data or {})
                 apply_energy_data(data, info)
                 self._last_energy_fetch = time.monotonic()
+                self._last_energy_success_at = time.time()
                 self.async_set_updated_data(data)
                 return
         await self.async_refresh_energy_data(force=True)
@@ -808,33 +813,42 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._get_request_timeout(),
         )
         if outcome == "unsupported":
-            await self._async_mark_energy_verdict(MethodVerdict.UNSUPPORTED)
-            return False
+            await self._async_mark_energy_unsupported()
+            return True
         if outcome != "ok" or info is None:
-            return await self._async_note_energy_failure(data)
+            failed = self._note_energy_failure(data)
+            return self._expire_stale_lifetime(data) or failed
         self._energy_failures = 0
         self._energy_backoff = RETRY_BACKOFF_INITIAL
         self._energy_next_at = 0.0
+        self._last_energy_success_at = time.time()
         apply_energy_data(data, info)
         return True
 
-    async def _async_note_energy_failure(self, data: dict[str, Any]) -> bool:
+    def _note_energy_failure(self, data: dict[str, Any]) -> bool:
         """Back off after a transient Energy.GetData error. Return True if data changed."""
         self._energy_failures += 1
-        if self._energy_failures >= NO_REPLY_AFTER:
-            clear_period_energy(data)
-            await self._async_mark_energy_verdict(MethodVerdict.NO_REPLY)
-            return True
         if self._energy_failures > 1:
             self._energy_backoff = min(self._energy_backoff * 2, RETRY_BACKOFF_MAX)
         self._energy_next_at = time.monotonic() + self._energy_backoff
-        return False
+        if self._energy_failures < NO_REPLY_AFTER:
+            return False
+        clear_period_energy(data)
+        return True
 
-    async def _async_mark_energy_verdict(self, verdict: MethodVerdict) -> None:
-        """Store a final Energy.GetData verdict and stop polling that read."""
-        self.rev40.methods[CMD_ENERGY_GET_DATA] = verdict
-        if verdict is MethodVerdict.UNSUPPORTED:
-            self.rev40.note_unsupported(CMD_ENERGY_GET_DATA)
+    def _expire_stale_lifetime(self, data: dict[str, Any]) -> bool:
+        """Clear lifetime totals after 24 hours without a successful read."""
+        last_success = self._last_energy_success_at
+        if last_success is None:
+            return False
+        if time.time() - last_success < ENERGY_LIFETIME_STALE_SECONDS:
+            return False
+        return clear_lifetime_energy(data)
+
+    async def _async_mark_energy_unsupported(self) -> None:
+        """Store an unsupported Energy.GetData verdict and stop polling that read."""
+        self.rev40.methods[CMD_ENERGY_GET_DATA] = MethodVerdict.UNSUPPORTED
+        self.rev40.note_unsupported(CMD_ENERGY_GET_DATA)
         await remember_rev40_cache(
             self.hass,
             self._entry.entry_id,

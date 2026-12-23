@@ -36,6 +36,7 @@ from .pymarstek.energy_guard import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+_ENERGY_SENSOR_KEYS = frozenset(description.key for description in ENERGY_DATA_SENSORS)
 
 # Read-only platform: every value comes from the shared coordinator, so
 # Home Assistant never has to serialize updates for these entities.
@@ -85,6 +86,15 @@ class MarstekSensor(MarstekEntity, RestoreSensor, SensorEntity):
         # Last non-numeric reading already reported, so a device stuck on a
         # placeholder warns once instead of once per poll.
         self._last_rejected_value: Any = None
+
+    @property
+    def available(self) -> bool:
+        """Return False for Energy.GetData sensors once that read is unsupported."""
+        if self.entity_description.key in _ENERGY_SENSOR_KEYS and not energy_getdata_supported(
+            self.coordinator.rev40
+        ):
+            return False
+        return super().available
 
     async def async_added_to_hass(self) -> None:
         """Restore last good energy totals so total_increasing stays monotonic."""

@@ -94,6 +94,19 @@ def clear_period_energy(data: dict[str, Any]) -> None:
         data[key] = None
 
 
+def clear_lifetime_energy(data: dict[str, Any]) -> bool:
+    """Drop lifetime counters after a day without a successful read.
+
+    Return True when a stored total was cleared.
+    """
+    changed = False
+    for key in _LIFETIME_KEYS:
+        if data.get(key) is not None:
+            data[key] = None
+            changed = True
+    return changed
+
+
 def _apply_lifetime(data: dict[str, Any], key: str, value: float | None) -> None:
     """Store one lifetime counter, holding a single implausible reading."""
     previous = data.get(key)

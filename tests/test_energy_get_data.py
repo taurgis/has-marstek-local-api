@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -299,12 +300,17 @@ async def test_later_unsupported_error_stops_energy_polling(hass: HomeAssistant,
 
     client.send_request = AsyncMock(side_effect=unsupported)
     await coordinator.async_refresh_energy_data(force=True)
+    await hass.async_block_till_done()
     assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.UNSUPPORTED
     calls = _energy_calls(client)
     coordinator._last_energy_fetch = None
     await coordinator.async_refresh_energy_data(force=True)
     assert _energy_calls(client) == calls
-    assert coordinator.data["energy_total_charge"] == 56.0
+    charge_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, _unique_id("energy_total_charge")
+    )
+    assert charge_id is not None
+    assert hass.states.get(charge_id).state == STATE_UNAVAILABLE
 
 
 @pytest.mark.asyncio
@@ -378,9 +384,37 @@ async def test_three_energy_failures_clear_period_totals(hass: HomeAssistant) ->
     assert coordinator.data["energy_day_charge"] is None
     assert coordinator.data["energy_mon_charge"] is None
     assert coordinator.data["energy_total_charge"] == 56.0
-    assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.NO_REPLY
+    assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.SUPPORTED
     assert hass.states.get(day_id).state == STATE_UNKNOWN
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(battery_id).state != STATE_UNAVAILABLE
+    assert coordinator.last_update_success is True
+
+    client.send_request = _client(supported=True).send_request
+    coordinator._energy_next_at = 0.0
+    await coordinator.async_refresh_energy_data(force=False)
+    await hass.async_block_till_done()
+    assert coordinator.data["energy_day_charge"] == 0.12
+    assert coordinator.data["energy_total_charge"] == 56.0
+    assert float(hass.states.get(day_id).state) == 0.12
+    assert coordinator.rev40.verdict(CMD_ENERGY_GET_DATA) is MethodVerdict.SUPPORTED
+
+
+@pytest.mark.asyncio
+async def test_lifetime_totals_become_unknown_after_a_day(hass: HomeAssistant) -> None:
+    """Lifetime totals become unknown after 24 hours without a successful read."""
+    entry = _entry()
+    client = _client(supported=True)
+    await _setup(hass, entry, client)
+    coordinator = entry.runtime_data.coordinator
+    charge_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, _unique_id("energy_total_charge")
+    )
+    assert charge_id is not None
+    coordinator._last_energy_success_at = time.time() - (24 * 60 * 60) - 1
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.data["energy_total_charge"] is None
+    assert hass.states.get(charge_id).state == STATE_UNKNOWN
     assert coordinator.last_update_success is True
