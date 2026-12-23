@@ -4,6 +4,11 @@
 # a beta, so it is not the CI pin. Do not pin pytest/asyncio/syrupy
 # separately — this package pins those to match Core.
 pytest-homeassistant-custom-component==0.13.375
+# Home Assistant 2026.10.4 pins habluetooth==7.1.2 in package_constraints.txt.
+# home-assistant-bluetooth only requires habluetooth>=4.0, so an unpinned
+# install pulls 10.x, which dropped habluetooth.util.recover_adapter. The
+# pytest plugin still patches that name, and every test then errors at setup.
+habluetooth==7.1.2
 # Pinned, not floating: ``ruff format`` output changes between releases, so
 # an unpinned ruff means CI and a local checkout can disagree about what
 # formatted code is. Keep this in step with requirements_quality.txt.
