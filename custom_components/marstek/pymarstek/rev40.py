@@ -73,8 +73,40 @@ def parse_int(value: Any) -> int | None:
     return None
 
 
+def parse_error_codes(value: Any) -> tuple[int, ...] | None:
+    """Return Err.Get codes from a number, a hex string, or a list of those.
+
+    An empty string, ``0``, and ``0x0`` are a clear code. A missing or
+    unreadable value returns None. An empty list is a clear code.
+    """
+    if isinstance(value, list):
+        if not value:
+            return (0,)
+        codes: list[int] = []
+        for item in value:
+            parsed = _parse_one_error_code(item)
+            if parsed is None:
+                return None
+            codes.append(parsed)
+        return tuple(codes)
+    parsed = _parse_one_error_code(value)
+    if parsed is None:
+        return None
+    return (parsed,)
+
+
 def parse_error_code(value: Any) -> int | None:
-    """Return an Err.Get code from a number or a hex string such as ``0x800``."""
+    """Return the first Err.Get code from a number, hex string, or list."""
+    codes = parse_error_codes(value)
+    if codes is None:
+        return None
+    return codes[0]
+
+
+def _parse_one_error_code(value: Any) -> int | None:
+    """Return one code. An empty string is the clear code 0."""
+    if isinstance(value, str) and not value.strip():
+        return 0
     return parse_int(value)
 
 

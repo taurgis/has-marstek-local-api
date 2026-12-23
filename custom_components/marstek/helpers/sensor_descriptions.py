@@ -743,6 +743,53 @@ def _energy_data_sensor(
     )
 
 
+def _err_get_value(
+    key: str,
+) -> Callable[
+    [MarstekDataUpdateCoordinator, dict[str, Any], ConfigEntry | None],
+    StateType,
+]:
+    """Read one Err.Get value from coordinator data."""
+
+    def _value(
+        coordinator: MarstekDataUpdateCoordinator,
+        _info: dict[str, Any],
+        _entry: ConfigEntry | None,
+    ) -> StateType:
+        return _value_from_data(key, coordinator.data or {})
+
+    return _value
+
+
+def _err_code_sensor(key: str) -> MarstekSensorEntityDescription:
+    """Build one raw Err.Get code sensor. The state is the hex code."""
+    return MarstekSensorEntityDescription(
+        key=key,
+        translation_key=key,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=_err_get_value(key),
+    )
+
+
+# Created only after the Rev 4.0 probe says Err.Get is supported.
+# Raw codes start disabled. The Fault binary sensor is the default signal.
+ERR_GET_SENSORS: tuple[MarstekSensorEntityDescription, ...] = (
+    _err_code_sensor("err_ems"),
+    _err_code_sensor("err_bms"),
+    _err_code_sensor("err_inv"),
+    _err_code_sensor("err_mppt"),
+    MarstekSensorEntityDescription(
+        key="err_active_count",
+        translation_key="err_active_count",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=_err_get_value("err_active_count"),
+    ),
+)
+
+
 # Created only after the Rev 4.0 probe says Energy.GetData is supported.
 # Lifetime charge and discharge start enabled for the Energy dashboard.
 # Day and month totals reset, so they start disabled.

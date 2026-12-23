@@ -6,6 +6,7 @@ from custom_components.marstek.pymarstek.rev40 import (
     ENERGY_GETDATA_KWH,
     parse_energy_get_data,
     parse_err_get,
+    parse_error_codes,
     parse_int,
     parse_sys_get_info,
     parse_time_get,
@@ -111,6 +112,17 @@ def test_parse_err_get_accepts_hex_strings_and_numbers() -> None:
     )
     assert numeric.ems_err == 2048
     assert numeric.bms_err == 0
+
+
+def test_parse_error_codes_accepts_empty_zero_and_lists() -> None:
+    """Empty, 0, 0x0, and lists of hex strings all parse."""
+    assert parse_error_codes("") == (0,)
+    assert parse_error_codes("0") == (0,)
+    assert parse_error_codes("0x0") == (0,)
+    assert parse_error_codes([]) == (0,)
+    assert parse_error_codes(["0x800", "0"]) == (0x800, 0)
+    assert parse_error_codes("nope") is None
+    assert parse_error_codes(["0x800", "nope"]) is None
 
 
 def test_parse_time_get_matches_the_spec_example() -> None:

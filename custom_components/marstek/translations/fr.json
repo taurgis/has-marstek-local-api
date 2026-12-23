@@ -423,6 +423,21 @@
       },
       "energy_mon_discharge": {
         "name": "Énergie de décharge mensuelle"
+      },
+      "err_ems": {
+        "name": "Code d'erreur EMS"
+      },
+      "err_bms": {
+        "name": "Code d'erreur BMS"
+      },
+      "err_inv": {
+        "name": "Code d'erreur onduleur"
+      },
+      "err_mppt": {
+        "name": "Code d'erreur MPPT"
+      },
+      "err_active_count": {
+        "name": "Nombre d'erreurs actives"
       }
     },
     "select": {
@@ -456,6 +471,9 @@
       },
       "discharge_permission": {
         "name": "Autorisation de décharge"
+      },
+      "fault": {
+        "name": "Défaut"
       }
     },
     "number": {

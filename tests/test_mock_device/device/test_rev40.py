@@ -59,6 +59,12 @@ def test_firmware_152_answers_rev40_reads_with_spec_fields() -> None:
     raw_err = device.build_response(5, "Err.Get", {"id": 0})
     assert raw_err is not None
     assert raw_err["result"]["EMS_ERR"] in {"0x0", "0x800"}
+    device.rev40.ems_err = ["0x800", "0x0"]
+    device.rev40.bms_err = ""
+    listed = device.build_response(6, "Err.Get", {"id": 0})
+    assert listed is not None
+    assert listed["result"]["EMS_ERR"] == ["0x800", "0x0"]
+    assert listed["result"]["BMS_ERR"] == ""
 
 
 def test_firmware_152_accepts_rev40_writes_and_reads_them_back() -> None:

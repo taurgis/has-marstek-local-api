@@ -166,6 +166,20 @@ These appear only when the battery answers `Energy.GetData`. The integration rea
 
 Lifetime totals start enabled and can be used on the Energy dashboard. One 0 or missing lifetime reading is ignored when the previous total is above 0. The same reading is accepted when the next read repeats it. A lower non-zero lifetime total is stored, and Home Assistant treats a large drop on a `total_increasing` sensor as a meter reset. Day and month totals start disabled. They also use `total_increasing`, so a drop when the device counter resets is the reset Home Assistant records. After 3 failed `Energy.GetData` reads while the battery still answers the other polls, day and month sensors become unknown and the lifetime totals keep their last value. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensors update again after the next successful read. Lifetime totals become unknown after 24 hours without a successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes the Energy.GetData sensors unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict.
 
+### Err.Get sensors
+
+These appear only when the battery answers `Err.Get`. The integration reads that method every 5 minutes. The Rev 4.0 document lists EMS, BMS, inverter, and MPPT codes and points at an error-code table that it does not include, so each code sensor shows the raw hex value, such as `0x800`. `0`, `0x0`, and an empty value are stored as `0x0`. A list of codes is stored as comma-separated hex values. **Fault** is on when any stored code is not zero.
+
+| Entity name | Key | Category | Default |
+|---|---|---|---|
+| EMS error code | `err_ems` | Diagnostic | Disabled |
+| BMS error code | `err_bms` | Diagnostic | Disabled |
+| Inverter error code | `err_inv` | Diagnostic | Disabled |
+| MPPT error code | `err_mppt` | Diagnostic | Disabled |
+| Active error count | `err_active_count` | Diagnostic | Disabled |
+
+The raw code sensors and the count start disabled. They are diagnostic detail, and the document gives no readable meaning for a code. **Fault** starts enabled, because an active fault is the signal an automation needs. After 3 failed `Err.Get` reads while the battery still answers the other polls, these sensors and **Fault** become unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensors update again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes these entities unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict.
+
 ## Battery low and charging
 
 These two sensors are what Home Assistant's [battery automations](https://www.home-assistant.io/integrations/battery/) look for. **Battery level** (`battery_soc`, device class `battery`, unit %) is the target for **Battery level**, **Battery level changed**, and **Battery level crossed threshold**. There is one device per config entry, so there is no separate aggregate sensor.
@@ -181,15 +195,16 @@ These two sensors are what Home Assistant's [battery automations](https://www.ho
 
 YAML for these sensors is in [Automations and services](services.md#battery-automations). The same entities drive a Lock Screen progress bar in [Lock Screen and Dynamic Island](live-activities.md).
 
-## Binary sensors (diagnostic, disabled by default)
+## Binary sensors
 
-A binary sensor is on or off. **CT connection** shows whether the battery is connected to its CT meter. **Charge permission** and **Discharge permission** show whether the battery currently reports that it is allowed to charge or discharge; they belong to the battery detail group in the warning at the top of this page.
+A binary sensor is on or off. **CT connection** shows whether the battery is connected to its CT meter. **Charge permission** and **Discharge permission** show whether the battery currently reports that it is allowed to charge or discharge; they belong to the battery detail group in the warning at the top of this page. **Fault** appears only when the battery answers `Err.Get`. It is on when any reported error code is not zero.
 
 | Entity name | Key | Device class | Default |
 |---|---|---|---|
 | CT connection | `ct_connection` | connectivity | Disabled |
 | Charge permission | `bat_charg_flag` | — | Disabled |
 | Discharge permission | `bat_dischrg_flag` | — | Disabled |
+| Fault | `fault` | problem | Enabled |
 
 ## Select
 

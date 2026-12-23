@@ -423,6 +423,21 @@
       },
       "energy_mon_discharge": {
         "name": "Maandelijkse ontlaadenergie"
+      },
+      "err_ems": {
+        "name": "EMS-foutcode"
+      },
+      "err_bms": {
+        "name": "BMS-foutcode"
+      },
+      "err_inv": {
+        "name": "Omvormerfoutcode"
+      },
+      "err_mppt": {
+        "name": "MPPT-foutcode"
+      },
+      "err_active_count": {
+        "name": "Aantal actieve fouten"
       }
     },
     "select": {
@@ -456,6 +471,9 @@
       },
       "discharge_permission": {
         "name": "Ontladen toegestaan"
+      },
+      "fault": {
+        "name": "Storing"
       }
     },
     "number": {
