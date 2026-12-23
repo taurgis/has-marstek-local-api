@@ -353,6 +353,9 @@
     "button": {
       "sync_clock": {
         "default": "mdi:clock-check-outline"
+      },
+      "restart_ems": {
+        "default": "mdi:restart"
       }
     }
   }

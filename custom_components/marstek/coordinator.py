@@ -44,6 +44,12 @@ from .helpers.boot_pulse import async_track_boot_pulses, plug_power_entity
 from .helpers.capacity_store import CapacityEstimateStore
 from .helpers.coordinator_helpers import raise_if_invalid_status
 from .helpers.device_time import carry_device_time
+from .helpers.ems_reboot import (
+    REBOOT_SETTLE_SECONDS,
+    REBOOT_WINDOW_SECONDS,
+    async_reboot_ems,
+    sys_reboot_allowed,
+)
 from .helpers.energy_data import carry_energy_data
 from .helpers.err_get import carry_err_get
 from .helpers.plug_round_trip import (
@@ -52,6 +58,7 @@ from .helpers.plug_round_trip import (
     apply_plug_round_trip,
     plug_from_options,
 )
+from .helpers.polling import polling_paused
 from .helpers.restart_detector import (
     LOG_VERBS,
     RESTARTS_ATTR_KEY,
@@ -63,7 +70,9 @@ from .helpers.restart_detector import (
 from .helpers.rev40_capabilities import (
     RETRY_BACKOFF_INITIAL,
     Rev40CapabilityCache,
+    async_probe_rev40_capabilities,
     async_retry_one_rev40_probe,
+    remember_rev40_cache,
 )
 from .helpers.rev40_poll import Rev40PollMixin
 from .helpers.sys_info import carry_sys_info, sys_info_has_readback
@@ -126,6 +135,9 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
         self._time_backoff = RETRY_BACKOFF_INITIAL
         self._time_next_at = 0.0
         self._clock_sync_attempted = False
+        self._reboot_until = 0.0
+        self._reboot_recover = False
+        self._reboot_recover_task: asyncio.Task[None] | None = None
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -215,6 +227,12 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
     def _handle_update_error(self, current_ip: str, err: Exception) -> dict[str, Any]:
         """Handle polling errors and return cached data or raise UpdateFailed."""
         cached = self.data
+        if cached and time.monotonic() < self._reboot_until:
+            _LOGGER.debug(
+                "Device %s is in the expected EMS reboot window; keeping last data",
+                current_ip,
+            )
+            return cached
         self.consecutive_failures += 1
         self._restarts.record_failure()
         failure_threshold = self._get_failure_threshold()
@@ -513,6 +531,7 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
             # treats that poll as a hole and leaves the open window alone.
             await self._async_record_capacity(device_status, previous_status=self.data)
             self._schedule_rev40_retry()
+            self._schedule_reboot_recovery()
 
             return device_status
         except (TimeoutError, OSError, ValueError) as err:
@@ -663,6 +682,61 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
     def sys_info_has(self, key: str) -> bool:
         """Return True when the last Sys.GetInfo stored this field."""
         return sys_info_has_readback(self.data, key)
+
+    async def async_reboot_ems(self) -> bool:
+        """Send the EMS reboot once, then expect the device to drop off."""
+        if not sys_reboot_allowed(self.rev40, self.profile):
+            return False
+        async with polling_paused(self.udp_client, self.device_ip):
+            sent = await async_reboot_ems(
+                self.udp_client,
+                self.device_ip,
+                self.device_port,
+                self._get_request_timeout(),
+            )
+            if not sent:
+                return False
+            self._reboot_until = time.monotonic() + REBOOT_WINDOW_SECONDS
+            self._reboot_recover = True
+            await asyncio.sleep(REBOOT_SETTLE_SECONDS)
+        return True
+
+    def _schedule_reboot_recovery(self) -> None:
+        """After the device answers again, re-probe and refresh Rev 4.0 reads."""
+        if not self._reboot_recover:
+            return
+        if self._entry.state is not ConfigEntryState.LOADED:
+            return
+        task = self._reboot_recover_task
+        if task is not None and not task.done():
+            return
+        self._reboot_recover_task = self._entry.async_create_background_task(
+            self.hass,
+            self._async_recover_after_reboot(),
+            f"Marstek EMS reboot recovery {self._entry.entry_id}",
+            eager_start=False,
+        )
+
+    async def _async_recover_after_reboot(self) -> None:
+        """Re-probe unknown Rev 4.0 reads and refresh the supported ones."""
+        self._reboot_recover = False
+        self._reboot_until = 0.0
+        await async_probe_rev40_capabilities(
+            self.udp_client,
+            self._entry,
+            self.profile,
+            self.rev40,
+        )
+        await remember_rev40_cache(
+            self.hass,
+            self._entry.entry_id,
+            self.rev40,
+            restore_on_setup=False,
+        )
+        await self.async_sys_getinfo_ready()
+        await self.async_energy_getdata_ready()
+        await self.async_err_get_ready()
+        await self.async_time_get_ready()
 
     def _schedule_rev40_retry(self) -> None:
         """Retry one timed-out Rev 4.0 read after the poll, when backoff allows."""

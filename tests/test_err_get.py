@@ -157,6 +157,30 @@ def test_apply_err_get_clears_unreadable_present_field() -> None:
     assert data["err_fault"] is False
 
 
+def test_apply_err_get_ignores_reply_when_every_present_field_is_unreadable() -> None:
+    """All present fields unreadable leaves the last codes and Fault unchanged."""
+    data: dict[str, Any] = {}
+    assert apply_err_get(data, {"result": FAULT_RESULT})
+    before = dict(data)
+    assert (
+        apply_err_get(
+            data,
+            {
+                "result": {
+                    "id": 0,
+                    "EMS_ERR": "nope",
+                    "BMS_ERR": "bad",
+                    "INV_ERR": {},
+                    "MPPT_ERR": True,
+                }
+            },
+        )
+        is False
+    )
+    assert data == before
+    assert data["err_fault"] is True
+
+
 def test_apply_err_get_ignores_negative_codes() -> None:
     """A negative code is stored and is not counted as an active fault."""
     data: dict[str, Any] = {}

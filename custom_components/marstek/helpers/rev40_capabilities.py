@@ -11,13 +11,15 @@ verdict. Reset-prone firmware is never probed.
 The setup path does not wait for these reads. They run in a background task
 with a short fixed timeout, one at a time, while polling is paused.
 
-Write-only methods are not sent in this phase. Their gate is:
+Write-only methods are not probed. Their gate is:
 
 * ``Time.Set`` follows the ``Time.Get`` verdict, and the Venus E mini
   chapter-4 table (SYS is only DOD, Ble.Adv and Led.Ctrl) keeps it off.
-* ``Sys.Reboot``, ``Set.MaxChargePower`` and ``Set.Ver`` follow
-  ``Sys.GetInfo``, because that read reports ``set_ver`` and
-  ``max_charge_power``. The same Venus E mini table keeps those writes off.
+* ``Sys.Reboot`` follows the ``Sys.GetInfo`` verdict. Only the EMS target
+  is sent. The same Venus E mini table keeps that write off.
+* ``Set.MaxChargePower`` and ``Set.Ver`` follow ``Sys.GetInfo``, because
+  that read reports ``set_ver`` and ``max_charge_power``. The same Venus E
+  mini table keeps those writes off.
 * Venus C/E, Venus A/D list the full SYS, Energy and ERR chapters, so the
   probe verdict is the gate. Unknown families use the probe only.
 

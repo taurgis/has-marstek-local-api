@@ -70,7 +70,7 @@ def clock_offset_seconds(info: TimeGet, *, now: datetime | None = None) -> int |
     device = clock_datetime(info)
     if device is None:
         return None
-    local_now = dt_util.now() if now is None else now
+    local_now = dt_util.as_local(dt_util.now() if now is None else now)
     device_local = device.replace(tzinfo=local_now.tzinfo)
     return int((device_local - local_now).total_seconds())
 

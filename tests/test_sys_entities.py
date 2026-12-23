@@ -249,6 +249,8 @@ async def test_destructive_sys_methods_are_not_exposed(hass: HomeAssistant) -> N
         assert "set_ver" not in entity_id
         assert "reset_factory" not in entity_id
         assert "factory" not in entity_id
+        assert "restart_inv" not in entity_id
+        assert "restart_bms" not in entity_id
 
 
 # ---------------------------------------------------------------------------

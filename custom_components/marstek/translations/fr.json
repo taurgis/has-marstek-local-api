@@ -505,6 +505,9 @@
     "button": {
       "sync_clock": {
         "name": "Synchroniser l'horloge"
+      },
+      "restart_ems": {
+        "name": "Redémarrer l'EMS"
       }
     }
   },
@@ -675,6 +678,9 @@
     },
     "clock_sync_failed": {
       "message": "Impossible de régler l'horloge de la batterie"
+    },
+    "ems_reboot_failed": {
+      "message": "Impossible de redémarrer l'EMS"
     },
     "unsupported_device": {
       "message": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez la batterie pour l’ajouter."

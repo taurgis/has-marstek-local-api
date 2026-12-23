@@ -30,6 +30,7 @@ from .const import (
     CMD_LED_CTRL,
     CMD_PV_GET_STATUS,
     CMD_SYS_GET_INFO,
+    CMD_SYS_REBOOT,
     CMD_TIME_GET,
     CMD_TIME_SET,
     CMD_WIFI_STATUS,
@@ -299,6 +300,13 @@ VALID_METHODS: dict[str, MethodSpec] = {
     CMD_TIME_SET: MethodSpec(
         method=CMD_TIME_SET,
         required_params=frozenset({"year", "month", "day", "hour", "minute", "second"}),
+        optional_params=frozenset({"id"}),
+        is_write_command=True,
+    ),
+    CMD_SYS_REBOOT: MethodSpec(
+        method=CMD_SYS_REBOOT,
+        required_params=frozenset({"type"}),
+        optional_params=frozenset({"id"}),
         is_write_command=True,
     ),
 }
@@ -819,6 +827,8 @@ def validate_params(method: str, params: dict[str, Any]) -> None:
         validate_sys_flag(params["state"], "state", frozenset({LED_OFF, LED_ON}))
     elif method == CMD_TIME_SET:
         validate_time_set(params)
+    elif method == CMD_SYS_REBOOT:
+        validate_ems_reboot(params)
 
 
 def validate_time_set(params: dict[str, Any]) -> None:
@@ -838,6 +848,19 @@ def validate_time_set(params: dict[str, Any]) -> None:
                 f"{field} must be an integer from {low} to {high}",
                 field,
             )
+
+
+EMS_REBOOT_TYPE: Final = 1
+
+
+def validate_ems_reboot(params: dict[str, Any]) -> None:
+    """Accept only the EMS reboot target. INV and BMS stay unsent."""
+    reboot_type = params["type"]
+    if isinstance(reboot_type, bool) or reboot_type != EMS_REBOOT_TYPE:
+        raise ValidationError(
+            f"type must be {EMS_REBOOT_TYPE} (EMS)",
+            "type",
+        )
 
 
 def validate_command(command: dict[str, Any]) -> None:
