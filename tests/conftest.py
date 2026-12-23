@@ -206,6 +206,15 @@ def patch_marstek_integration(
         yield client, scanner
 
 
+async def finish_rev40_probe(entry: MockConfigEntry) -> None:
+    """Wait until the background Rev 4.0 setup probe has finished."""
+    runtime = getattr(entry, "runtime_data", None)
+    coordinator = getattr(runtime, "coordinator", None)
+    task = getattr(coordinator, "rev40_task", None)
+    if task is not None:
+        await task
+
+
 @pytest.fixture
 def mock_udp_client() -> MagicMock:
     """Provide a mock UDP client for direct coordinator/scanner tests."""

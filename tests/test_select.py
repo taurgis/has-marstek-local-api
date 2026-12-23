@@ -23,6 +23,7 @@ from custom_components.marstek.const import (
 from custom_components.marstek.firmware_profile import resolve_firmware_profile
 from custom_components.marstek.helpers.select_descriptions import SELECT_ENTITIES
 from custom_components.marstek.select import MarstekOperatingModeSelect
+from tests.conftest import finish_rev40_probe
 
 
 def _mock_client(status=None, setup_error=None):
@@ -193,6 +194,9 @@ async def test_select_mode_command_failure_retries(hass: HomeAssistant, mock_con
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        probe = mock_config_entry.runtime_data.coordinator.rev40_task
+        if probe is not None:
+            await probe
 
         # Use AUTO mode since PASSIVE is blocked at select level
         await hass.services.async_call(
@@ -466,6 +470,7 @@ async def test_select_ups_sends_exact_payload_and_pauses_polling(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         pause_before = client.pause_polling.call_count
         resume_before = client.resume_polling.call_count
@@ -515,6 +520,7 @@ async def test_select_ups_resumes_polling_after_failure(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         resume_before = client.resume_polling.call_count
         entity_id = _operating_mode_state(hass).entity_id
@@ -562,6 +568,7 @@ async def test_auto_and_ai_remain_selectable_without_ups_profile(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         requests_before = client.send_request.call_count
         await hass.services.async_call(
@@ -600,6 +607,7 @@ async def test_manual_and_passive_remain_blocked_on_ups_capable_profile(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         requests_before = client.send_request.call_count
         entity_id = _operating_mode_state(hass).entity_id

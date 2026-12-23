@@ -77,3 +77,13 @@ def test_firmware_152_accepts_rev40_writes_and_reads_them_back() -> None:
     assert clock.month == 11
     assert clock.day == 13
     assert device.rev40.reboot_type == 1
+
+
+def test_silent_firmware_drops_unknown_rev40_methods() -> None:
+    """A mock that drops unknown methods stays silent on Rev 4.0 reads."""
+    device = MockMarstekDevice(
+        simulate=False,
+        device_config={"device": "VenusE 3.0", "ver": 150, "drop_unknown_methods": True},
+    )
+    for method in REV40_READS:
+        assert device.build_response(1, method, {"id": 0}) is None

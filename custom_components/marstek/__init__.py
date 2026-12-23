@@ -42,7 +42,7 @@ from .helpers.domain_data import MARSTEK_DATA, peek_domain_data
 from .helpers.entry_metadata import async_refresh_entry_from_unicast
 from .helpers.flow_helpers import get_unique_id_from_device_info
 from .helpers.number_descriptions import NUMBER_ENTITIES
-from .helpers.rev40_capabilities import async_probe_rev40_capabilities
+from .helpers.rev40_capabilities import async_run_setup_probe, forget_rev40_cache
 from .helpers.switch_descriptions import SWITCH_ENTITIES
 from .helpers.udp_clients import (
     ACTIVE_ENTRY_STATES,
@@ -607,16 +607,6 @@ async def _async_setup_entry_with_client(
         device_info_dict,
     )
 
-    # Probe Rev 4.0 reads once per setup/reload. Later phases read the cache;
-    # this phase does not create entities from it.
-    await async_probe_rev40_capabilities(
-        udp_client,
-        entry,
-        coordinator.profile,
-        coordinator.rev40,
-        pause=False,
-    )
-
     # Drop stale capability-gated registry entries before platforms re-add
     # the entities the current firmware profile still supports.
     _async_remove_unsupported_capability_entities(hass, device_info_dict, coordinator.profile)
@@ -642,6 +632,21 @@ async def _async_setup_entry_with_client(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _async_remove_access_point_connections(hass, entry, device_info_dict)
     await async_sync_capacity_dashboard(hass)
+
+    # Probe Rev 4.0 reads after the first refresh, off the setup path.
+    # Later phases read the cache; this phase does not create entities from it.
+    coordinator.rev40_task = entry.async_create_background_task(
+        hass,
+        async_run_setup_probe(
+            hass,
+            entry,
+            udp_client,
+            coordinator.profile,
+            coordinator.rev40,
+        ),
+        f"Marstek Rev 4.0 probe {entry.entry_id}",
+        eager_start=False,
+    )
 
     return True
 
@@ -700,6 +705,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: MarstekConfigEntry) -> 
         await coordinator.async_save_capacity_estimate()
     else:
         _clear_entry_reset_prone_flag(hass, entry)
+    await forget_rev40_cache(hass, entry.entry_id, keep_for_reload=True)
 
     # Connection and firmware warnings are recreated on the next setup. The
     # Venus E 2.0 warning stays so Ignore survives a reload.
@@ -719,6 +725,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: MarstekConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: MarstekConfigEntry) -> None:
     """Remove a config entry and clean up stale devices."""
     _clear_entry_reset_prone_flag(hass, entry)
+    await forget_rev40_cache(hass, entry.entry_id, keep_for_reload=False)
     await CapacityEstimateStore(hass, entry.entry_id).async_remove()
     await async_sync_capacity_dashboard(hass, ignore_entry_id=entry.entry_id)
 

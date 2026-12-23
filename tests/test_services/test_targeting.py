@@ -79,6 +79,9 @@ async def test_service_command_failure_retries(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        probe = mock_config_entry.runtime_data.coordinator.rev40_task
+        if probe is not None:
+            await probe
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))

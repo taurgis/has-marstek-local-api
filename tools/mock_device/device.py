@@ -204,6 +204,7 @@ class MockMarstekDevice:
         # Control firmware freezes Open API after a 0-byte UDP datagram
         # (VNSE3-0 json_data.c / CH395 recv path).
         self._openapi_frozen = False
+        self.drop_unknown_methods = bool(self.config.get("drop_unknown_methods", False))
 
         # One line per handled request, and dropped datagrams summarised
         # rather than printed individually.
@@ -772,6 +773,8 @@ class MockMarstekDevice:
 
         elif method in REV40_METHODS:
             if not supports_rev40(self.profile):
+                if self.drop_unknown_methods:
+                    return None
                 return handle_method_not_found(request_id, src)
             firmware_ver = self.profile.firmware_version or 0
             return handle_rev40(
@@ -800,6 +803,8 @@ class MockMarstekDevice:
 
         # Control firmware replies JSON-RPC -32601 ("unknow method" in
         # HMG-50 / VNSE3-0 strings) instead of dropping the datagram.
+        if self.drop_unknown_methods:
+            return None
         return handle_method_not_found(request_id, src)
 
     def _remember_sys_write(self, method: str, params: dict[str, Any]) -> None:

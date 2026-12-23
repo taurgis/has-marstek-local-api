@@ -29,7 +29,13 @@ from .const import (
     DEFAULT_REQUEST_DELAY,
     DEFAULT_REQUEST_TIMEOUT,
 )
-from .firmware_profile import firmware_profile_diagnostics, resolve_firmware_profile_from_metadata
+from .coordinator import MarstekDataUpdateCoordinator
+from .firmware_profile import (
+    FirmwareProfile,
+    firmware_profile_diagnostics,
+    resolve_firmware_profile_from_metadata,
+)
+from .helpers.rev40_capabilities import Rev40CapabilityCache
 from .helpers.udp_clients import get_udp_client_for_entry
 from .scanner import MarstekScanner
 
@@ -138,21 +144,14 @@ def _summarize_command_stats(stats: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
-def _rev40_diagnostics(coordinator: Any, profile: Any) -> dict[str, Any]:
-    """Return cached Rev 4.0 verdicts, or an empty snapshot before setup."""
-    cache = getattr(coordinator, "rev40", None)
-    diagnostics = getattr(cache, "diagnostics", None)
-    if callable(diagnostics):
-        snapshot = diagnostics(profile)
-        if isinstance(snapshot, dict):
-            return snapshot
-    return {
-        "firmware_version": getattr(profile, "firmware_version", None),
-        "probed": False,
-        "skip_reason": None,
-        "methods": {},
-        "writes": {},
-    }
+def _rev40_diagnostics(
+    coordinator: MarstekDataUpdateCoordinator, profile: FirmwareProfile
+) -> dict[str, Any]:
+    """Return cached Rev 4.0 verdicts, or an empty snapshot before the probe."""
+    cache = coordinator.rev40
+    if isinstance(cache, Rev40CapabilityCache):
+        return cache.diagnostics(profile)
+    return Rev40CapabilityCache(firmware_version=profile.firmware_version).diagnostics(profile)
 
 
 def _scanner_diagnostics(entry_id: str) -> dict[str, Any]:

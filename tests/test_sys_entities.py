@@ -43,7 +43,7 @@ from custom_components.marstek.pymarstek.const import (
     LED_ON,
 )
 from custom_components.marstek.pymarstek.validators import VALID_METHODS, ValidationError
-from tests.conftest import create_mock_client, patch_marstek_integration
+from tests.conftest import create_mock_client, finish_rev40_probe, patch_marstek_integration
 
 SYS_NUMBER_KEY = "depth_of_discharge"
 SYS_SWITCH_KEYS = ("bluetooth_advertising", "panel_led")
@@ -109,6 +109,7 @@ async def _setup_entry(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
     return client
 
 
@@ -275,6 +276,7 @@ async def test_dod_write_sends_integer_value(hass: HomeAssistant, value: int) ->
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         setup_calls = client.send_request.call_count
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
@@ -304,6 +306,7 @@ async def test_dod_rejects_out_of_range_values(hass: HomeAssistant, value: int) 
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
         setup_calls = client.send_request.call_count
@@ -328,6 +331,7 @@ async def test_dod_restores_in_range_native_value(hass: HomeAssistant) -> None:
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
         await hass.config_entries.async_unload(entry.entry_id)
@@ -350,6 +354,7 @@ async def test_dod_restores_in_range_native_value(hass: HomeAssistant) -> None:
         )
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
 
     assert float(hass.states.get(entity_id).state) == 50
 
@@ -375,6 +380,7 @@ async def test_dod_invalid_restore_falls_back_to_default(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
         await hass.config_entries.async_unload(entry.entry_id)
@@ -383,6 +389,7 @@ async def test_dod_invalid_restore_falls_back_to_default(
         mock_restore_cache_with_extra_data(hass, [(State(entity_id, "88"), extra)])
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
 
     assert float(hass.states.get(entity_id).state) == DOD_DEFAULT_VALUE
 
@@ -428,6 +435,7 @@ async def test_bluetooth_advertising_wire_polarity(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         setup_calls = client.send_request.call_count
         entity_id = _entity_id(hass, "switch", "bluetooth_advertising")
         assert entity_id is not None
@@ -455,6 +463,7 @@ async def test_panel_led_wire_polarity(hass: HomeAssistant, service: str, wire_s
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         setup_calls = client.send_request.call_count
         entity_id = _entity_id(hass, "switch", "panel_led")
         assert entity_id is not None
@@ -479,6 +488,7 @@ async def test_sys_switches_restore_on_and_off(hass: HomeAssistant, restored: st
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_ids = [_entity_id(hass, "switch", key) for key in SYS_SWITCH_KEYS]
         assert all(entity_ids)
         await hass.config_entries.async_unload(entry.entry_id)
@@ -487,6 +497,7 @@ async def test_sys_switches_restore_on_and_off(hass: HomeAssistant, restored: st
         mock_restore_cache(hass, [State(entity_id, restored) for entity_id in entity_ids])
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
 
     for entity_id in entity_ids:
         assert hass.states.get(entity_id).state == restored
@@ -502,6 +513,7 @@ async def test_sys_switches_ignore_invalid_restored_state(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         led_id = _entity_id(hass, "switch", "panel_led")
         ble_id = _entity_id(hass, "switch", "bluetooth_advertising")
         assert led_id is not None
@@ -518,6 +530,7 @@ async def test_sys_switches_ignore_invalid_restored_state(
         )
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
 
     assert hass.states.get(led_id).state == STATE_UNKNOWN
     assert hass.states.get(ble_id).state == STATE_UNKNOWN
@@ -537,6 +550,7 @@ async def test_sys_write_changes_state_only_after_ack(hass: HomeAssistant) -> No
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
 
@@ -572,6 +586,7 @@ async def test_sys_write_device_failures_keep_prior_state(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "panel_led")
         assert entity_id is not None
         client.send_request.return_value = {"result": {"set_result": True}}
@@ -597,6 +612,7 @@ async def test_sys_write_timeout_keeps_prior_state_and_resumes(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
 
@@ -640,6 +656,7 @@ async def test_sys_write_retries_a_timeout_once_more(hass: HomeAssistant) -> Non
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "panel_led")
         assert entity_id is not None
         client.send_request.reset_mock()
@@ -669,6 +686,7 @@ async def test_sys_write_transport_error_keeps_prior_state(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "panel_led")
         assert entity_id is not None
         client.send_request.side_effect = OSError("network down")
@@ -693,6 +711,7 @@ async def test_sys_write_validation_error_during_send_keeps_state(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
         client.send_request.side_effect = ValidationError("value must be an integer", "value")
@@ -720,6 +739,7 @@ async def test_sys_write_non_dict_response_is_rejected(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "bluetooth_advertising")
         assert entity_id is not None
         client.send_request.return_value = "not-json-rpc"
@@ -751,6 +771,7 @@ async def test_sys_write_pauses_before_send_and_resumes(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "bluetooth_advertising")
         assert entity_id is not None
 
@@ -790,6 +811,7 @@ async def test_sys_write_validation_failure_keeps_state(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "number", SYS_NUMBER_KEY)
         assert entity_id is not None
         setup_calls = client.send_request.call_count
@@ -816,6 +838,7 @@ async def test_sys_entity_properties_do_not_perform_io(
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         send_count = client.send_request.call_count
         status_count = client.get_device_status.call_count
         for key in SYS_ENTITY_KEYS:

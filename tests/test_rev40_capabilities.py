@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -94,11 +95,22 @@ def _probe_methods(client: Any) -> list[str]:
     return methods
 
 
+async def _finish_rev40(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Wait for the setup probe and any in-flight retry."""
+    coordinator = entry.runtime_data.coordinator
+    if coordinator.rev40_task is not None:
+        await coordinator.rev40_task
+    retry = coordinator._rev40_retry_task
+    if retry is not None:
+        await retry
+    await hass.async_block_till_done()
+
+
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry, client: Any) -> None:
     entry.add_to_hass(hass)
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+        await _finish_rev40(hass, entry)
 
 
 def test_classify_probe_reply_matrix() -> None:
@@ -121,7 +133,9 @@ def test_classify_probe_reply_matrix() -> None:
         classify_probe_reply({"error": {"code": -32700, "message": "Parse error"}})
         is MethodVerdict.UNKNOWN
     )
-    assert classify_probe_reply(None) is MethodVerdict.UNKNOWN
+    assert classify_probe_reply(None) is MethodVerdict.MALFORMED
+    assert classify_probe_reply({"result": "nope"}) is MethodVerdict.MALFORMED
+    assert classify_probe_reply({"id": 1}) is MethodVerdict.MALFORMED
 
 
 @pytest.mark.parametrize(
@@ -132,6 +146,7 @@ def test_classify_probe_reply_matrix() -> None:
         ({"error": {"code": 424, "message": "function not supported"}}, MethodVerdict.UNSUPPORTED),
         ({"error": {"code": 425, "message": "unknown method"}}, MethodVerdict.UNSUPPORTED),
         (TimeoutError("timeout"), MethodVerdict.UNKNOWN),
+        ({"id": 1, "result": "bad"}, MethodVerdict.MALFORMED),
     ],
 )
 async def test_setup_probe_matrix(
@@ -139,16 +154,22 @@ async def test_setup_probe_matrix(
     reply: Any,
     expected: MethodVerdict,
 ) -> None:
-    """Each read is probed once; timeouts stay unknown."""
+    """Each read is probed once; a timeout stops the round and stays unknown."""
     entry = _entry()
     client = _client_with_probe(reply)
     await _setup(hass, entry, client)
 
     assert entry.state is ConfigEntryState.LOADED
     cache = entry.runtime_data.coordinator.rev40
+    if expected is MethodVerdict.UNKNOWN:
+        assert _probe_methods(client) == [CMD_SYS_GET_INFO]
+        assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.UNKNOWN
+        assert cache.needs_retry()
+        return
     for method in READS:
         assert cache.verdict(method) is expected
     assert _probe_methods(client) == list(READS)
+    assert client.pause_polling.await_count >= 1
 
 
 async def test_verdicts_are_cached_and_not_reprobed_on_the_next_poll(
@@ -161,7 +182,7 @@ async def test_verdicts_are_cached_and_not_reprobed_on_the_next_poll(
     probes_after_setup = _probe_methods(client)
 
     await entry.runtime_data.coordinator.async_refresh()
-    await hass.async_block_till_done()
+    await _finish_rev40(hass, entry)
 
     assert probes_after_setup == list(READS)
     assert _probe_methods(client) == list(READS)
@@ -181,13 +202,16 @@ async def test_timeout_is_retried_on_a_later_poll(hass: HomeAssistant) -> None:
     entry.add_to_hass(hass)
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+        await _finish_rev40(hass, entry)
         cache = entry.runtime_data.coordinator.rev40
         assert cache.needs_retry()
 
         replies["fail"] = False
-        await entry.runtime_data.coordinator.async_refresh()
-        await hass.async_block_till_done()
+        cache.next_retry_at = 0.0
+        for _ in READS:
+            cache.next_retry_at = 0.0
+            await entry.runtime_data.coordinator.async_refresh()
+            await _finish_rev40(hass, entry)
 
         cache = entry.runtime_data.coordinator.rev40
         assert cache.needs_retry() is False
@@ -273,7 +297,7 @@ async def test_firmware_change_reprobes_and_reloads_when_verdicts_change(
         patch.object(hass.config_entries, "async_reload", side_effect=_reload),
     ):
         await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+        await _finish_rev40(hass, entry)
         assert (
             entry.runtime_data.coordinator.rev40.verdict(CMD_SYS_GET_INFO)
             is MethodVerdict.UNSUPPORTED
@@ -292,7 +316,7 @@ async def test_firmware_change_reprobes_and_reloads_when_verdicts_change(
                 "wifi_mac": "11:22:33:44:55:66",
             },
         )
-        await hass.async_block_till_done()
+        await _finish_rev40(hass, entry)
 
         assert changed is True
         assert reload_ids == [entry.entry_id]
@@ -310,6 +334,7 @@ async def test_oserror_probe_stays_unknown(hass: HomeAssistant) -> None:
     cache = entry.runtime_data.coordinator.rev40
     assert cache.needs_retry()
     assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.UNKNOWN
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO]
     profile = entry.runtime_data.coordinator.profile
     assert cache.write_allowed("Not.A.Method", profile) is False
 
@@ -327,3 +352,188 @@ async def test_mini_write_gate_stays_closed_even_when_reads_answer(
     assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.SUPPORTED
     assert cache.write_allowed("Sys.Reboot", profile) is False
     assert cache.write_allowed("Time.Set", profile) is False
+
+
+async def test_setup_does_not_wait_for_a_silent_probe(hass: HomeAssistant) -> None:
+    """Config-entry setup finishes before a silent Rev 4.0 probe times out."""
+    entry = _entry()
+    finished = asyncio.Event()
+
+    async def send_request(message: str, *args: Any, **kwargs: Any) -> Any:
+        method = json.loads(message).get("method")
+        if method in READS:
+            await asyncio.sleep(0.2)
+            finished.set()
+            raise TimeoutError("timeout")
+        return {"result": {"set_result": True}}
+
+    client = create_mock_client(
+        status={"battery_soc": 55, "device_mode": "auto", "battery_power": -250}
+    )
+    client.send_request = AsyncMock(side_effect=send_request)
+    entry.add_to_hass(hass)
+    with patch_marstek_integration(client=client):
+        await hass.config_entries.async_setup(entry.entry_id)
+        assert entry.state is ConfigEntryState.LOADED
+        assert finished.is_set() is False
+        await _finish_rev40(hass, entry)
+    assert finished.is_set()
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO]
+    probe_call = next(
+        call
+        for call in client.send_request.call_args_list
+        if json.loads(call.args[0]).get("method") == CMD_SYS_GET_INFO
+    )
+    assert probe_call.kwargs.get("timeout") == 2.5
+
+
+async def test_retry_waits_for_backoff_and_sends_one_method(hass: HomeAssistant) -> None:
+    """A later poll does not retry until the backoff expires, and then sends one read."""
+    entry = _entry()
+    client = _client_with_probe(TimeoutError("timeout"))
+    await _setup(hass, entry, client)
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO]
+
+    await entry.runtime_data.coordinator.async_refresh()
+    await _finish_rev40(hass, entry)
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO]
+
+    entry.runtime_data.coordinator.rev40.next_retry_at = 0.0
+    await entry.runtime_data.coordinator.async_refresh()
+    await _finish_rev40(hass, entry)
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO, CMD_SYS_GET_INFO]
+
+
+async def test_three_timeouts_become_no_reply(hass: HomeAssistant) -> None:
+    """Three consecutive timeouts store a final no-reply verdict."""
+    entry = _entry()
+    client = _client_with_probe(TimeoutError("timeout"))
+    await _setup(hass, entry, client)
+    cache = entry.runtime_data.coordinator.rev40
+    for _ in range(2):
+        cache.next_retry_at = 0.0
+        await entry.runtime_data.coordinator.async_refresh()
+        await _finish_rev40(hass, entry)
+        cache = entry.runtime_data.coordinator.rev40
+    assert cache.needs_retry() is False
+    for method in READS:
+        assert cache.verdict(method) is MethodVerdict.NO_REPLY
+
+
+async def test_setup_timeout_then_retry_does_not_reload(hass: HomeAssistant) -> None:
+    """Unknown becoming supported after a retry does not reload the entry."""
+    entry = _entry()
+    replies = {"fail": True}
+
+    def reply(_method: str) -> Any:
+        if replies["fail"]:
+            raise TimeoutError("timeout")
+        return SUPPORTED
+
+    client = _client_with_probe(reply)
+    entry.add_to_hass(hass)
+    reload_ids: list[str] = []
+    original_reload = hass.config_entries.async_reload
+
+    async def _reload(entry_id: str) -> bool:
+        reload_ids.append(entry_id)
+        return await original_reload(entry_id)
+
+    with (
+        patch_marstek_integration(client=client),
+        patch.object(hass.config_entries, "async_reload", side_effect=_reload),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await _finish_rev40(hass, entry)
+        replies["fail"] = False
+        cache = entry.runtime_data.coordinator.rev40
+        for _ in READS:
+            cache.next_retry_at = 0.0
+            await entry.runtime_data.coordinator.async_refresh()
+            await _finish_rev40(hass, entry)
+            cache = entry.runtime_data.coordinator.rev40
+        assert reload_ids == []
+        assert entry.state is ConfigEntryState.LOADED
+        assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.SUPPORTED
+
+
+async def test_capability_reload_restores_verdicts_without_probing_again(
+    hass: HomeAssistant,
+) -> None:
+    """A capability reload reuses the verdicts stored for this firmware."""
+    entry = _entry(version=150)
+    supported = {"value": False}
+
+    def reply(_method: str) -> dict[str, Any]:
+        return SUPPORTED if supported["value"] else UNSUPPORTED
+
+    client = _client_with_probe(reply)
+    entry.add_to_hass(hass)
+    with patch_marstek_integration(client=client):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await _finish_rev40(hass, entry)
+        supported["value"] = True
+        apply_entry_metadata_update(
+            hass,
+            entry,
+            {
+                "ip": "1.2.3.4",
+                "ble_mac": BLE_MAC,
+                "device_type": "VenusE 3.0",
+                "version": 152,
+                "wifi_name": "AirPort-38",
+                "wifi_mac": "11:22:33:44:55:66",
+            },
+        )
+        await _finish_rev40(hass, entry)
+        probes_after_reload = _probe_methods(client)
+        cache = entry.runtime_data.coordinator.rev40
+        assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.SUPPORTED
+        assert probes_after_reload.count(CMD_SYS_GET_INFO) == 2
+
+
+async def test_firmware_change_timeout_does_not_reload(hass: HomeAssistant) -> None:
+    """A firmware bump that times out leaves the old final verdicts and does not reload."""
+    entry = _entry(version=150)
+    replies = {"fail": False}
+
+    def reply(_method: str) -> Any:
+        if replies["fail"]:
+            raise TimeoutError("timeout")
+        return UNSUPPORTED
+
+    client = _client_with_probe(reply)
+    entry.add_to_hass(hass)
+    reload_ids: list[str] = []
+    original_reload = hass.config_entries.async_reload
+
+    async def _reload(entry_id: str) -> bool:
+        reload_ids.append(entry_id)
+        return await original_reload(entry_id)
+
+    with (
+        patch_marstek_integration(client=client),
+        patch.object(hass.config_entries, "async_reload", side_effect=_reload),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await _finish_rev40(hass, entry)
+        replies["fail"] = True
+        apply_entry_metadata_update(
+            hass,
+            entry,
+            {
+                "ip": "1.2.3.4",
+                "ble_mac": BLE_MAC,
+                "device_type": "VenusE 3.0",
+                "version": 151,
+                "wifi_name": "AirPort-38",
+                "wifi_mac": "11:22:33:44:55:66",
+            },
+        )
+        await _finish_rev40(hass, entry)
+        assert reload_ids == []
+        assert entry.state is ConfigEntryState.LOADED
+        cache = entry.runtime_data.coordinator.rev40
+        assert cache.firmware_version == 151
+        assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.UNKNOWN
+        assert cache.needs_retry()

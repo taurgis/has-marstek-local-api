@@ -48,6 +48,7 @@ def mock_coordinator() -> MagicMock:
     coordinator.last_update_success_time = datetime(2026, 1, 27, 10, 30, 0, tzinfo=UTC)
     coordinator.last_update_attempt_time = datetime(2026, 1, 27, 10, 30, 0, tzinfo=UTC)
     coordinator.consecutive_failures = 0
+    coordinator.rev40 = None
     return coordinator
 
 
