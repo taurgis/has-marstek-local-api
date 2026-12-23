@@ -149,7 +149,7 @@ These appear only when the battery answers `Sys.GetInfo`. The integration reads 
 | BLE connected state | `ble_connected` | — | Diagnostic | Disabled |
 | Max charge power | `max_charge_power` | W | Diagnostic | Enabled |
 
-**Max charge power** starts enabled. It is the charge limit in watts, it changes rarely, and it tells you why charging is capped. The version sensors and the Bluetooth connection stay disabled by default, like the other rarely used diagnostics. When the EMS application version is known, the device page software version shows the discovery firmware number and that EMS version. The hardware version shows the boot version, because `Sys.GetInfo` reports no separate hardware revision.
+**Max charge power** starts enabled. It is the charge limit in watts, it changes rarely, and it tells you why charging is capped. The version sensors and the Bluetooth connection stay disabled by default, like the other rarely used diagnostics. The device page software version stays the discovery firmware number. The EMS application version is the diagnostic sensor. The hardware version shows the boot version, because `Sys.GetInfo` reports no separate hardware revision.
 
 ## Battery low and charging
 

@@ -68,9 +68,9 @@ class MarstekSysSwitch(MarstekSysEntity, SwitchEntity, RestoreEntity):
     def is_on(self) -> bool | None:
         """Return the read-back switch state, or the last written state."""
         read_back = self.coordinator.data.get(self._sys_info_key) if self.coordinator.data else None
-        if read_back == 1:
+        if read_back == self.entity_description.on_value:
             return True
-        if read_back == 0:
+        if read_back == self.entity_description.off_value:
             return False
         return self._attr_is_on
 

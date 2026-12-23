@@ -15,19 +15,12 @@ from homeassistant.helpers.device_registry import format_mac
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.marstek.const import DOMAIN
+from custom_components.marstek.helpers.entry_metadata import apply_entry_metadata_update
 from custom_components.marstek.helpers.rev40_capabilities import MethodVerdict
 from custom_components.marstek.pymarstek.const import CMD_SYS_GET_INFO
 from tests.conftest import create_mock_client, finish_rev40_probe, patch_marstek_integration
 
 BLE_MAC = "AA:BB:CC:DD:EE:FF"
-SYS_INFO_KEYS = (
-    "ems_app_version",
-    "bms_version",
-    "inverter_version",
-    "boot_version",
-    "ble_connected",
-    "max_charge_power",
-)
 DISABLED_SYS_INFO_KEYS = (
     "ems_app_version",
     "bms_version",
@@ -123,20 +116,23 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry, client: Any) -> No
 
 
 @pytest.mark.asyncio
-async def test_old_firmware_registry_has_no_sys_info_sensors(hass: HomeAssistant) -> None:
+async def test_old_firmware_registry_has_no_sys_info_sensors(hass: HomeAssistant, snapshot) -> None:
     """Firmware that rejects Sys.GetInfo keeps the previous entity set."""
     entry = _entry(version=150)
     await _setup(hass, entry, _client(supported=False))
     registry = er.async_get(hass)
-    snapshot = sorted(
-        item.unique_id for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+    entries = sorted(
+        (
+            {
+                "disabled_by": None if item.disabled_by is None else str(item.disabled_by),
+                "entity_id": item.entity_id,
+                "unique_id": item.unique_id,
+            }
+            for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+        ),
+        key=lambda item: item["unique_id"],
     )
-    for key in SYS_INFO_KEYS:
-        assert _unique_id(key) not in snapshot
-        assert registry.async_get_entity_id("sensor", DOMAIN, _unique_id(key)) is None
-    assert _unique_id("depth_of_discharge") in snapshot
-    assert _unique_id("panel_led") in snapshot
-    assert _unique_id("bluetooth_advertising") in snapshot
+    assert entries == snapshot
     number_id = registry.async_get_entity_id("number", DOMAIN, _unique_id("depth_of_discharge"))
     assert number_id is not None
     state = hass.states.get(number_id)
@@ -194,7 +190,61 @@ async def test_supported_firmware_reads_sys_info_into_controls_and_sensors(
         (DOMAIN, format_mac(BLE_MAC)), entry.entry_id
     )
     assert device is not None
-    assert device.sw_version == "152 (EMS 1516)"
+    assert device.sw_version == "152"
+    assert device.hw_version == "18"
+
+
+@pytest.mark.asyncio
+async def test_software_version_stays_the_discovery_firmware(hass: HomeAssistant) -> None:
+    """Setup, a firmware metadata write, and a reload keep sw_version stable."""
+    entry = _entry()
+    client = _client(supported=True)
+    entry.add_to_hass(hass)
+    with patch_marstek_integration(client=client):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
+        await hass.async_block_till_done()
+
+        device = dr.async_get(hass).async_get_device_by_identifier(
+            (DOMAIN, format_mac(BLE_MAC)), entry.entry_id
+        )
+        assert device is not None
+        assert device.sw_version == "152"
+        assert device.hw_version == "18"
+
+        apply_entry_metadata_update(
+            hass,
+            entry,
+            {
+                "ble_mac": BLE_MAC,
+                "mac": BLE_MAC,
+                "device_type": "VenusE 3.0",
+                "version": 153,
+                "wifi_name": "marstek",
+                "wifi_mac": "11:22:33:44:55:66",
+            },
+        )
+        await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
+        await entry.runtime_data.coordinator.async_refresh_sys_info(force=True)
+        await hass.async_block_till_done()
+        device = dr.async_get(hass).async_get_device_by_identifier(
+            (DOMAIN, format_mac(BLE_MAC)), entry.entry_id
+        )
+        assert device is not None
+        assert device.sw_version == "153"
+
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
+        await hass.async_block_till_done()
+
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, format_mac(BLE_MAC)), entry.entry_id
+    )
+    assert device is not None
+    assert device.sw_version == "153"
     assert device.hw_version == "18"
 
 

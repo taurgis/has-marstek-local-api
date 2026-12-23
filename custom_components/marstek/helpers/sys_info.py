@@ -118,12 +118,16 @@ def async_update_device_versions(
     entry: ConfigEntry,
     info: SysGetInfo,
 ) -> None:
-    """Fill device-registry software and boot versions from Sys.GetInfo.
+    """Fill the device-registry hardware version from the boot version.
 
-    ``sw_version`` stays the discovery firmware number and adds the EMS
-    application version when the device reports one. ``hw_version`` is the
-    boot version: Sys.GetInfo has no separate hardware revision.
+    Software version stays the discovery firmware number. Device info and
+    entry metadata already write that value, and the EMS application version
+    is its own diagnostic sensor. ``hw_version`` is the boot version:
+    Sys.GetInfo has no separate hardware revision. The registry is updated
+    only when the boot version differs from the stored value.
     """
+    if info.boot_ver is None:
+        return
     identifier = get_unique_id_from_device_info(entry.data)
     if identifier is None:
         return
@@ -131,25 +135,6 @@ def async_update_device_versions(
     device = registry.async_get_device_by_identifier((DOMAIN, identifier), entry.entry_id)
     if device is None:
         return
-    updates: dict[str, str] = {}
-    if info.ems_app_ver is not None:
-        base = entry.data.get("version")
-        sw_version = (
-            f"{base} (EMS {info.ems_app_ver})" if base is not None else str(info.ems_app_ver)
-        )
-        if device.sw_version != sw_version:
-            updates["sw_version"] = sw_version
-    if info.boot_ver is not None:
-        hw_version = str(info.boot_ver)
-        if device.hw_version != hw_version:
-            updates["hw_version"] = hw_version
-    if "sw_version" in updates and "hw_version" in updates:
-        registry.async_update_device(
-            device.id,
-            sw_version=updates["sw_version"],
-            hw_version=updates["hw_version"],
-        )
-    elif "sw_version" in updates:
-        registry.async_update_device(device.id, sw_version=updates["sw_version"])
-    elif "hw_version" in updates:
-        registry.async_update_device(device.id, hw_version=updates["hw_version"])
+    hw_version = str(info.boot_ver)
+    if device.hw_version != hw_version:
+        registry.async_update_device(device.id, hw_version=hw_version)
