@@ -136,6 +136,25 @@ class TimeGet:
     second: int | None = None
 
 
+def sys_info_readable(info: SysGetInfo) -> bool:
+    """Return True when the parsed reply contains at least one field."""
+    return any(
+        getattr(info, field) is not None
+        for field in (
+            "dod",
+            "ble_state",
+            "ble_adv_en",
+            "led_state",
+            "ems_app_ver",
+            "boot_ver",
+            "set_ver",
+            "bms_ver",
+            "inv_ver",
+            "max_charge_power",
+        )
+    )
+
+
 def parse_sys_get_info(response: Any) -> SysGetInfo:
     """Parse a ``Sys.GetInfo`` reply, including the spec example."""
     fields = result_fields(response)

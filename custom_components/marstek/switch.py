@@ -61,7 +61,18 @@ class MarstekSysSwitch(MarstekSysEntity, SwitchEntity, RestoreEntity):
     ) -> None:
         """Initialize the SYS switch entity."""
         super().__init__(coordinator, device_info, description, udp_client, config_entry)
+        self._sys_info_key = "sys_led_state" if description.key == "panel_led" else "sys_ble_adv_en"
         self._attr_is_on = None
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return the read-back switch state, or the last written state."""
+        read_back = self.coordinator.data.get(self._sys_info_key) if self.coordinator.data else None
+        if read_back == self.entity_description.on_value:
+            return True
+        if read_back == self.entity_description.off_value:
+            return False
+        return self._attr_is_on
 
     async def async_added_to_hass(self) -> None:
         """Restore the last acknowledged on/off state when it is still valid."""

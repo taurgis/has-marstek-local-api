@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import MarstekDataUpdateCoordinator
 from .device_info import build_device_info, get_device_identifier
+from .helpers.polling import polling_paused
 from .helpers.sys_write import (
     async_send_sys_write,
     sys_write_target,
@@ -51,12 +52,13 @@ class MarstekEntity(CoordinatorEntity[MarstekDataUpdateCoordinator]):
 class MarstekSysEntity(MarstekEntity):
     """Wiring shared by the SYS number and switch platforms.
 
-    SYS settings cannot be read back over the Open API, so these entities
-    carry an assumed state and only publish a new value once the device has
-    acknowledged the write.
+    Firmware without ``Sys.GetInfo`` cannot report these settings, so the
+    entity keeps an assumed state and publishes a value only after the
+    device acknowledges the write. When the read is supported, the entity
+    shows the value from the last successful ``Sys.GetInfo``.
     """
 
-    _attr_assumed_state = True
+    _sys_info_key: str = ""
 
     def __init__(
         self,
@@ -71,13 +73,22 @@ class MarstekSysEntity(MarstekEntity):
         self._udp_client = udp_client
         self._config_entry = config_entry
 
+    @property
+    def assumed_state(self) -> bool:
+        """Return True while the setting has not been read back."""
+        return not self.coordinator.sys_info_has(self._sys_info_key)
+
     async def _async_sys_write(self, method: str, params: dict[str, Any]) -> None:
-        """Send a SYS write for this entity and require its acknowledgement."""
+        """Send a SYS write, then read Sys.GetInfo back when it is supported."""
         host, port = sys_write_target(self._config_entry)
-        await async_send_sys_write(
-            self._udp_client,
-            build_command(method, params),
-            host,
-            port,
-            sys_write_timeout(self._config_entry),
-        )
+        # Hold the pause across the read-back so a poll cannot land between
+        # the write acknowledgement and Sys.GetInfo.
+        async with polling_paused(self._udp_client, host):
+            await async_send_sys_write(
+                self._udp_client,
+                build_command(method, params),
+                host,
+                port,
+                sys_write_timeout(self._config_entry),
+            )
+            await self.coordinator.async_refresh_sys_info(force=True)

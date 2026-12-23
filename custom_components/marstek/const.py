@@ -204,6 +204,10 @@ MIN_POLL_INTERVAL: Final = 5
 DEFAULT_POLL_INTERVAL_FAST: Final = 30
 DEFAULT_POLL_INTERVAL_MEDIUM: Final = 60  # PV data - changes with sun
 DEFAULT_POLL_INTERVAL_SLOW: Final = 300  # WiFi and battery details - rarely change
+# Sys.GetInfo changes only when a setting or a firmware version changes.
+# Ten minutes keeps the extra UDP off the fast poll, including on HMG-50
+# firmware that answers the read.
+SYS_INFO_POLL_INTERVAL: Final = 600
 DEFAULT_PARALLEL_API_REQUESTS: Final = False
 DEFAULT_REQUEST_DELAY: Final = 5.0  # Delay between API requests during polling
 DEFAULT_REQUEST_TIMEOUT: Final = 10.0  # Timeout for each API request

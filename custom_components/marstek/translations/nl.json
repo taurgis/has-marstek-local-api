@@ -383,6 +383,28 @@
       },
       "api_success_rate_es_set_mode": {
         "name": "API-slagingspercentage (ES.SetMode)"
+      },
+      "ems_app_version": {
+        "name": "EMS-appversie"
+      },
+      "bms_version": {
+        "name": "BMS-versie"
+      },
+      "inverter_version": {
+        "name": "Omvormerversie"
+      },
+      "boot_version": {
+        "name": "Bootversie"
+      },
+      "ble_connected": {
+        "name": "Bluetooth-verbinding",
+        "state": {
+          "connected": "Verbonden",
+          "disconnected": "Niet verbonden"
+        }
+      },
+      "max_charge_power": {
+        "name": "Maximaal laadvermogen"
       }
     },
     "select": {

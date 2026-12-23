@@ -79,6 +79,24 @@ def test_firmware_152_accepts_rev40_writes_and_reads_them_back() -> None:
     assert device.rev40.reboot_type == 1
 
 
+def test_firmware_152_sys_get_info_follows_dod_led_and_ble_writes() -> None:
+    """Sys.GetInfo reports the DOD, LED, and Bluetooth values just written."""
+    device = _device(152)
+    for method, params in (
+        ("DOD.SET", {"value": 60}),
+        ("Led.Ctrl", {"state": 0}),
+        ("Ble.Adv", {"enable": 1}),
+    ):
+        response = device.build_response(1, method, params)
+        assert response is not None
+        assert response["result"]["set_result"] is True
+
+    info = parse_sys_get_info(device.build_response(2, "Sys.GetInfo", {"id": 0}))
+    assert info.dod == 60
+    assert info.led_state == 0
+    assert info.ble_adv_en == 1
+
+
 def test_silent_firmware_drops_unknown_rev40_methods() -> None:
     """A mock that drops unknown methods stays silent on Rev 4.0 reads."""
     device = MockMarstekDevice(
