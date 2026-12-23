@@ -114,6 +114,7 @@ python3 tools/mock_device/mock_marstek.py [OPTIONS]
 - `--stale-ip IP` - Put this address in `Marstek.GetDevice` `ip` while `sta_ip` stays the live address. Reproduces Venus E firmware that keeps the previous DHCP address (issue #108)
 - `--device TYPE` - Device type (default: `"VenusE 3.0"`)
 - `--ver INTEGER` - Non-negative firmware version returned by discovery (default: 145)
+- `--clock-offset SECONDS` - Seconds added to the firmware 152 `Time.Get` clock (default: 0). `Time.Set` replaces that offset.
 - `--ble-mac MAC` - BLE MAC address (unique per device)
 - `--wifi-mac MAC` - WiFi MAC address
 - `--soc PERCENT` - Initial battery SOC percentage (default: 50)

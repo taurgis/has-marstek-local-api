@@ -168,7 +168,7 @@ Lifetime totals start enabled and can be used on the Energy dashboard. One 0 or 
 
 ### Err.Get sensors
 
-These appear only when the battery answers `Err.Get`. The integration reads that method every 5 minutes. The Rev 4.0 document lists EMS, BMS, inverter, and MPPT codes and points at an error-code table that it does not include, so each code sensor shows the raw hex value, such as `0x800`. `0`, `0x0`, and an empty value are stored as `0x0`. A list of codes is stored as comma-separated hex values. **Fault** is on when any stored code is not zero.
+These appear only when the battery answers `Err.Get`. The integration reads that method every 5 minutes. The Rev 4.0 document lists EMS, BMS, inverter, and MPPT codes and points at an error-code table that it does not include, so each code sensor shows the raw hex value, such as `0x800`. `0`, `0x0`, and an empty value are stored as `0x0`. A list of codes is stored as comma-separated hex values. **Fault** is on when any stored code is greater than zero. A negative code is not a fault. A field that is present but unreadable becomes unknown and is left out of the count, so an old fault cannot keep **Fault** on.
 
 | Entity name | Key | Category | Default |
 |---|---|---|---|
@@ -178,7 +178,17 @@ These appear only when the battery answers `Err.Get`. The integration reads that
 | MPPT error code | `err_mppt` | Diagnostic | Disabled |
 | Active error count | `err_active_count` | Diagnostic | Disabled |
 
-The raw code sensors and the count start disabled. They are diagnostic detail, and the document gives no readable meaning for a code. **Fault** starts enabled, because an active fault is the signal an automation needs. After 3 failed `Err.Get` reads while the battery still answers the other polls, these sensors and **Fault** become unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensors update again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes these entities unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict.
+The raw code sensors and the count start disabled. They are diagnostic detail, and the document gives no readable meaning for a code. **Fault** starts enabled, because an active fault is the signal an automation needs. **Fault** has no entity category, so it stays on the device page with Battery low. A diagnostic category would hide it with the rarely used readings.
+
+### Time.Get sensor
+
+This appears only when the battery answers `Time.Get`. The integration reads that method every 15 minutes. The Rev 4.0 document sends year, month, day, hour, minute and second, and it has no timezone field, so the clock is treated as Home Assistant local time. **Clock offset** is device time minus Home Assistant time, in seconds. A positive value means the battery clock is ahead.
+
+| Entity name | Key | Unit | Category | Default |
+|---|---|---|---|---|
+| Clock offset | `clock_offset` | s | Diagnostic | Enabled |
+
+**Clock offset** starts enabled. A drifting clock is useful on the device page, and the read is not on the fast poll. After 3 failed `Time.Get` reads while the battery still answers the other polls, the sensor becomes unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensor updates again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes the sensor unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict. After 3 failed `Err.Get` reads while the battery still answers the other polls, these sensors and **Fault** become unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensors update again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes these entities unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict.
 
 ## Battery low and charging
 
@@ -197,7 +207,7 @@ YAML for these sensors is in [Automations and services](services.md#battery-auto
 
 ## Binary sensors
 
-A binary sensor is on or off. **CT connection** shows whether the battery is connected to its CT meter. **Charge permission** and **Discharge permission** show whether the battery currently reports that it is allowed to charge or discharge; they belong to the battery detail group in the warning at the top of this page. **Fault** appears only when the battery answers `Err.Get`. It is on when any reported error code is not zero.
+A binary sensor is on or off. **CT connection** shows whether the battery is connected to its CT meter. **Charge permission** and **Discharge permission** show whether the battery currently reports that it is allowed to charge or discharge; they belong to the battery detail group in the warning at the top of this page. **Fault** appears only when the battery answers `Err.Get`. It is on when any reported error code is greater than zero. **Fault** has no entity category, so it stays on the device page as the automation signal, the same way Battery low does.
 
 | Entity name | Key | Device class | Default |
 |---|---|---|---|
@@ -243,6 +253,16 @@ Same firmware and model availability as depth of discharge. On firmware that ans
 |---|---|---|---|
 | Bluetooth advertising | `bluetooth_advertising` | Config | On enables advertising; off disables it. |
 | Panel LED | `panel_led` | Config | On turns the panel LED on; off turns it off. |
+
+## Button (configuration)
+
+**Sync clock** appears only when the battery answers `Time.Get` and `Time.Set` is allowed. Venus E mini keeps `Time.Set` off. Pressing the button writes Home Assistant local time with `Time.Set`, then reads `Time.Get` again.
+
+| Entity name | Key | Category | Default |
+|---|---|---|---|
+| Sync clock | `sync_clock` | Config | Enabled |
+
+When **Sync clock at setup** is on, the integration also sets the clock once when it starts or reloads. A failure is only logged. The write is not retried in a loop.
 
 The integration deliberately offers no control for a factory reset or for changing the firmware version (`Reset.Factory` and `Set.Ver` in the Open API).
 

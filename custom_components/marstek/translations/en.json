@@ -184,6 +184,16 @@
               "plug_energy_in": "Total energy sensor that counts what the plug delivers to the battery while it charges or idles. On a HomeWizard socket this is Energy import.",
               "plug_energy_out": "Total energy sensor that counts what the battery sends back through the plug. On a HomeWizard socket this is Energy export, which stays disabled until you enable it on the socket's device page."
             }
+          },
+          "clock_settings": {
+            "name": "Clock",
+            "description": "The battery clock is treated as Home Assistant local time. The Rev 4.0 document has no timezone field.",
+            "data": {
+              "sync_clock_at_setup": "Sync clock at setup"
+            },
+            "data_description": {
+              "sync_clock_at_setup": "On: set the battery clock to Home Assistant local time once when the integration starts or reloads, if the battery supports Time.Set. A failure is only logged. Off: leave the battery clock unchanged. On by default."
+            }
           }
         }
       }
@@ -438,6 +448,9 @@
       },
       "err_active_count": {
         "name": "Active error count"
+      },
+      "clock_offset": {
+        "name": "Clock offset"
       }
     },
     "select": {
@@ -487,6 +500,11 @@
       },
       "panel_led": {
         "name": "Panel LED"
+      }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Sync clock"
       }
     }
   },
@@ -654,6 +672,9 @@
     },
     "sys_write_invalid": {
       "message": "Invalid setting: {error}"
+    },
+    "clock_sync_failed": {
+      "message": "Could not set the battery clock"
     },
     "unsupported_device": {
       "message": "Venus E 2.0 support is experimental. Confirm the device to add it."

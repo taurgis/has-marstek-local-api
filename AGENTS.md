@@ -114,6 +114,7 @@ If you add/modify device control:
 | `select` | Operating mode (Auto/AI/Manual/Passive; UPS when the firmware profile allows it) |
 | `number` | Depth of discharge (firmware-gated SYS write; restored optimistic state) |
 | `switch` | Bluetooth advertising and panel LED (firmware-gated SYS writes; restored optimistic state) |
+| `button` | Sync clock (firmware-gated Time.Set; entity category config) |
 
 ## Adding or changing sensors
 

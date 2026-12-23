@@ -98,6 +98,12 @@ Once the sensor is on, it stays on until the state of charge rises another 5 per
 
 What the page shows, and how to add the same cards to a dashboard you already have, is the [visual tour](screenshots.md#battery-health-sidebar-dashboard).
 
+## Clock
+
+**Sync clock at setup** sets the battery clock to Home Assistant local time once when the integration starts or reloads. The option starts on. It runs only when the battery supports `Time.Set`. A failure is only logged, and the write is not retried in a loop. Turn it off to leave the battery clock unchanged. The **Sync clock** button still sets the clock when you press it.
+
+The Rev 4.0 document has no timezone field, so the clock is treated as Home Assistant local time.
+
 ## Energy meter (optional)
 
 Link a smart plug or meter that sits only between this battery and the mains

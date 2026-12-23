@@ -28,6 +28,7 @@ from custom_components.marstek.const import (
     CONF_REQUEST_TIMEOUT,
     CONF_SHOW_CAPACITY_DASHBOARD,
     CONF_SOCKET_LIMIT,
+    CONF_SYNC_CLOCK_AT_SETUP,
     DEFAULT_ACTION_CHARGE_POWER,
     DEFAULT_ACTION_DISCHARGE_POWER,
     DEFAULT_BATTERY_LOW_FOLLOW_CUTOFF,
@@ -85,6 +86,9 @@ def _options_user_input(
             CONF_SHOW_CAPACITY_DASHBOARD: False,
         },
         "plug_meter_settings": {},
+        "clock_settings": {
+            CONF_SYNC_CLOCK_AT_SETUP: True,
+        },
     }
 
 

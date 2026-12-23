@@ -30,6 +30,7 @@ from .const import (
     CONF_REQUEST_TIMEOUT,
     CONF_SHOW_CAPACITY_DASHBOARD,
     CONF_SOCKET_LIMIT,
+    CONF_SYNC_CLOCK_AT_SETUP,
     DEFAULT_ACTION_CHARGE_POWER,
     DEFAULT_ACTION_DISCHARGE_POWER,
     DEFAULT_BATTERY_LOW_FOLLOW_CUTOFF,
@@ -43,11 +44,13 @@ from .const import (
     DEFAULT_REQUEST_DELAY,
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_SHOW_CAPACITY_DASHBOARD,
+    DEFAULT_SYNC_CLOCK_AT_SETUP,
     device_default_socket_limit,
 )
 from .helpers.flow_schemas import (
     as_flow_schema,
     build_battery_schema,
+    build_clock_schema,
     build_dashboard_schema,
     build_network_schema,
     build_plug_meter_schema,
@@ -124,6 +127,11 @@ class MarstekOptionsFlow(config_entries.OptionsFlow):
             "dashboard_settings": build_dashboard_schema(
                 show_capacity_dashboard=bool(
                     values.get(CONF_SHOW_CAPACITY_DASHBOARD, DEFAULT_SHOW_CAPACITY_DASHBOARD)
+                ),
+            ),
+            "clock_settings": build_clock_schema(
+                sync_clock_at_setup=bool(
+                    values.get(CONF_SYNC_CLOCK_AT_SETUP, DEFAULT_SYNC_CLOCK_AT_SETUP)
                 ),
             ),
             "plug_meter_settings": build_plug_meter_schema(

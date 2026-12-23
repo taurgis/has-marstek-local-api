@@ -215,7 +215,10 @@ class MockMarstekDevice:
         self.dod_value: int | None = None
         self.ble_advertising: int | None = None
         self.led_state: int | None = None
-        self.rev40 = Rev40State()
+        clock_offset = self.config.pop("clock_offset", 0)
+        if isinstance(clock_offset, bool) or not isinstance(clock_offset, (int, float)):
+            clock_offset = 0
+        self.rev40 = Rev40State(float(clock_offset))
         self._status_thread: threading.Thread | None = None
         self._dropped: Counter[str] = Counter()
         self._last_drop_sender = "unknown"

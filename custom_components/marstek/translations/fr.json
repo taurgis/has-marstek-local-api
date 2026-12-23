@@ -184,6 +184,16 @@
               "plug_energy_in": "Capteur d’énergie cumulée qui comptabilise l’énergie fournie à la batterie par la prise pendant la charge ou au repos. Sur une prise HomeWizard, il s’agit de « Energy import » (énergie importée).",
               "plug_energy_out": "Capteur d’énergie cumulée qui comptabilise l’énergie renvoyée par la batterie vers le réseau à travers la prise. Sur une prise HomeWizard, il s’agit de « Energy export » (énergie exportée). Ce compteur reste désactivé tant que vous ne l’avez pas activé dans la page de configuration de la prise."
             }
+          },
+          "clock_settings": {
+            "name": "Horloge",
+            "description": "L’horloge de la batterie est traitée comme l’heure locale de Home Assistant. Le document Rev 4.0 n’a pas de champ de fuseau horaire.",
+            "data": {
+              "sync_clock_at_setup": "Synchroniser l’horloge au démarrage"
+            },
+            "data_description": {
+              "sync_clock_at_setup": "Activé : règle l’horloge de la batterie sur l’heure locale de Home Assistant une fois au démarrage ou au rechargement, si la batterie prend en charge Time.Set. Un échec est seulement journalisé. Désactivé : laisse l’horloge de la batterie inchangée. Activé par défaut."
+            }
           }
         }
       }
@@ -438,6 +448,9 @@
       },
       "err_active_count": {
         "name": "Nombre d'erreurs actives"
+      },
+      "clock_offset": {
+        "name": "Décalage d'horloge"
       }
     },
     "select": {
@@ -487,6 +500,11 @@
       },
       "panel_led": {
         "name": "Voyant du panneau"
+      }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Synchroniser l'horloge"
       }
     }
   },
@@ -654,6 +672,9 @@
     },
     "sys_write_invalid": {
       "message": "Paramètre invalide : {error}"
+    },
+    "clock_sync_failed": {
+      "message": "Impossible de régler l'horloge de la batterie"
     },
     "unsupported_device": {
       "message": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez la batterie pour l’ajouter."

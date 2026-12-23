@@ -24,6 +24,7 @@ from custom_components.marstek.const import (
     CONF_REQUEST_TIMEOUT,
     CONF_SHOW_CAPACITY_DASHBOARD,
     CONF_SOCKET_LIMIT,
+    CONF_SYNC_CLOCK_AT_SETUP,
 )
 
 # Path to custom_components/marstek
@@ -116,6 +117,9 @@ class TestOptionsFlowSections:
         ],
         "dashboard_settings": [
             CONF_SHOW_CAPACITY_DASHBOARD,
+        ],
+        "clock_settings": [
+            CONF_SYNC_CLOCK_AT_SETUP,
         ],
     }
 

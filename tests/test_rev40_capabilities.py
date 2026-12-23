@@ -173,7 +173,11 @@ async def test_setup_probe_matrix(
         return
     for method in READS:
         assert cache.verdict(method) is expected
-    assert _probe_methods(client) == list(READS)
+    expected_methods = list(READS)
+    if expected is MethodVerdict.SUPPORTED:
+        # Setup sync re-reads Time.Get after the one Time.Set.
+        expected_methods.append(CMD_TIME_GET)
+    assert _probe_methods(client) == expected_methods
     assert client.pause_polling.await_count >= 1
 
 
@@ -260,6 +264,7 @@ async def test_old_firmware_setup_adds_no_rev40_entities(hass: HomeAssistant) ->
         "select",
         "number",
         "switch",
+        "button",
     }
 
 

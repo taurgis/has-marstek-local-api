@@ -17,11 +17,13 @@ from .capacity_estimator import CARD_ATTRIBUTES
 from .const import BAT_STATUS_KEYS, EM_STATUS_KEYS
 from .coordinator import MarstekDataUpdateCoordinator
 from .entity import MarstekEntity
+from .helpers.device_time import time_get_supported
 from .helpers.energy_data import energy_getdata_supported
 from .helpers.err_get import err_get_supported
 from .helpers.restart_detector import RESTART_CARD_ATTRIBUTES
 from .helpers.sensor_descriptions import (
     API_STABILITY_SENSORS,
+    CLOCK_OFFSET_SENSOR,
     ENERGY_DATA_SENSORS,
     ERR_GET_SENSORS,
     PV_SENSORS,
@@ -98,6 +100,10 @@ class MarstekSensor(MarstekEntity, RestoreSensor, SensorEntity):
         ):
             return False
         if self.entity_description.key in _ERR_SENSOR_KEYS and not err_get_supported(
+            self.coordinator.rev40
+        ):
+            return False
+        if self.entity_description.key == "clock_offset" and not time_get_supported(
             self.coordinator.rev40
         ):
             return False
@@ -288,3 +294,19 @@ async def async_setup_entry(
 
     _async_add_err_sensors()
     config_entry.async_on_unload(coordinator.async_add_err_listener(_async_add_err_sensors))
+
+    added_time = False
+
+    @callback
+    def _async_add_clock_sensor() -> None:
+        """Add the clock offset sensor once the probe says Time.Get is supported."""
+        nonlocal added_time
+        if added_time or not time_get_supported(coordinator.rev40):
+            return
+        added_time = True
+        async_add_entities(
+            [MarstekSensor(coordinator, device_info, CLOCK_OFFSET_SENSOR, config_entry)]
+        )
+
+    _async_add_clock_sensor()
+    config_entry.async_on_unload(coordinator.async_add_time_listener(_async_add_clock_sensor))

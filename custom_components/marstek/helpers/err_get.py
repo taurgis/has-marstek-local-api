@@ -65,14 +65,20 @@ def carry_err_get(previous: dict[str, Any] | None, current: dict[str, Any]) -> d
 def apply_err_get(data: dict[str, Any], response: Any) -> bool:
     """Write raw hex codes, the active count, and the fault flag.
 
-    A field the reply omits keeps its previous value. Return False when
-    no field was readable.
+    A field the reply omits keeps its previous value. A field that is
+    present but unreadable becomes unknown and is left out of the active
+    count, so an old fault cannot keep Fault on. Return False when no
+    field was readable.
     """
     fields = result_fields(response)
     updated = False
     for field, key in _FIELD_TO_KEY:
+        if field not in fields:
+            continue
         codes = parse_error_codes(fields.get(field))
         if codes is None:
+            data[key] = None
+            updated = True
             continue
         data[key] = format_error_codes(codes)
         updated = True
@@ -93,7 +99,7 @@ def clear_err_get(data: dict[str, Any]) -> None:
 
 
 def _active_codes(value: Any) -> int:
-    """Count non-zero codes in a stored hex state."""
+    """Count codes greater than zero. A negative code is not a fault."""
     if not isinstance(value, str) or not value:
         return 0
     count = 0
@@ -101,7 +107,7 @@ def _active_codes(value: Any) -> int:
         codes = parse_error_codes(part)
         if codes is None:
             continue
-        count += sum(1 for code in codes if code != 0)
+        count += sum(1 for code in codes if code > 0)
     return count
 
 

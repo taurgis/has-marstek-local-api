@@ -34,6 +34,7 @@ from ..const import (
     CONF_REQUEST_TIMEOUT,
     CONF_SHOW_CAPACITY_DASHBOARD,
     CONF_SOCKET_LIMIT,
+    CONF_SYNC_CLOCK_AT_SETUP,
     MIN_POLL_INTERVAL,
 )
 
@@ -255,6 +256,18 @@ def build_dashboard_schema(*, show_capacity_dashboard: bool) -> vol.Schema:
             vol.Required(
                 CONF_SHOW_CAPACITY_DASHBOARD,
                 default=show_capacity_dashboard,
+            ): BooleanSelector(),
+        }
+    )
+
+
+def build_clock_schema(*, sync_clock_at_setup: bool) -> vol.Schema:
+    """Build the clock-sync options schema."""
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_SYNC_CLOCK_AT_SETUP,
+                default=sync_clock_at_setup,
             ): BooleanSelector(),
         }
     )

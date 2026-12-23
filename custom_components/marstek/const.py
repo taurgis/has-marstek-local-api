@@ -16,6 +16,7 @@ PLATFORMS: Final[list[Platform]] = [
     Platform.SELECT,
     Platform.NUMBER,
     Platform.SWITCH,
+    Platform.BUTTON,
 ]
 
 # Entity keys backed by Wifi.GetStatus. The coordinator only sends the
@@ -194,6 +195,7 @@ CONF_PLUG_ENERGY_IN: Final = "plug_energy_in"
 CONF_PLUG_ENERGY_OUT: Final = "plug_energy_out"
 CONF_BATTERY_LOW_FOLLOW_CUTOFF: Final = "battery_low_follow_cutoff"
 CONF_BATTERY_LOW_SOC: Final = "battery_low_soc"
+CONF_SYNC_CLOCK_AT_SETUP: Final = "sync_clock_at_setup"
 
 # Default polling intervals
 # Real-time power data (ES.GetMode, ES.GetStatus, EM.GetStatus).
@@ -215,6 +217,9 @@ ENERGY_LIFETIME_STALE_SECONDS: Final = 24 * 60 * 60
 # Err.Get codes change only when a fault appears or clears. Five minutes
 # matches Energy.GetData and keeps the extra UDP off the fast poll.
 ERR_GET_POLL_INTERVAL: Final = 300
+# Time.Get is a clock check, not a live reading. Fifteen minutes keeps the
+# extra UDP off the fast poll, including on HMG-50 firmware that answers it.
+TIME_GET_POLL_INTERVAL: Final = 900
 DEFAULT_PARALLEL_API_REQUESTS: Final = False
 DEFAULT_REQUEST_DELAY: Final = 5.0  # Delay between API requests during polling
 DEFAULT_REQUEST_TIMEOUT: Final = 10.0  # Timeout for each API request
@@ -227,6 +232,8 @@ DEFAULT_CLAMP_NEGATIVE_OFFGRID_POWER: Final = False
 DEFAULT_SHOW_CAPACITY_DASHBOARD: Final = False
 # Battery-low binary sensor. Follow the discharge cutoff when the device has one.
 DEFAULT_BATTERY_LOW_FOLLOW_CUTOFF: Final = True
+# Set the device clock once on setup and reload when Time.Set is allowed.
+DEFAULT_SYNC_CLOCK_AT_SETUP: Final = True
 # Used when the device has no depth-of-discharge setting, and as the manual level.
 DEFAULT_BATTERY_LOW_SOC: Final = 15
 

@@ -264,6 +264,12 @@ def main() -> None:
         default=50,
         help="Initial battery SOC percentage (default: 50)",
     )
+    parser.add_argument(
+        "--clock-offset",
+        type=float,
+        default=0,
+        help="Seconds to add to the firmware 152 Time.Get clock (default: 0)",
+    )
     _add_experiment_arguments(parser)
     _add_fault_arguments(parser)
     parser.add_argument(
@@ -332,6 +338,7 @@ def main() -> None:
         "ver": args.ver,
         "ble_mac": args.ble_mac.replace(":", "").lower(),
         "wifi_mac": args.wifi_mac.replace(":", "").lower(),
+        "clock_offset": args.clock_offset,
     }
 
     config.update(_experiment_config(args))

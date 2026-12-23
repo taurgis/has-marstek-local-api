@@ -36,41 +36,22 @@ from .const import (
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_UDP_PORT,
     DOMAIN,
-    ENERGY_DATA_POLL_INTERVAL,
-    ENERGY_LIFETIME_STALE_SECONDS,
-    ERR_GET_POLL_INTERVAL,
     INITIAL_SETUP_REQUEST_DELAY,
-    SYS_INFO_POLL_INTERVAL,
     WIFI_STATUS_KEYS,
 )
 from .firmware_profile import FirmwareProfile, resolve_firmware_profile
 from .helpers.boot_pulse import async_track_boot_pulses, plug_power_entity
 from .helpers.capacity_store import CapacityEstimateStore
 from .helpers.coordinator_helpers import raise_if_invalid_status
-from .helpers.energy_data import (
-    apply_energy_data,
-    async_fetch_energy_data,
-    carry_energy_data,
-    clear_lifetime_energy,
-    clear_period_energy,
-    energy_data_readable,
-    energy_getdata_supported,
-)
-from .helpers.err_get import (
-    apply_err_get,
-    async_fetch_err_get,
-    carry_err_get,
-    clear_err_get,
-    err_get_readable,
-    err_get_supported,
-)
+from .helpers.device_time import carry_device_time
+from .helpers.energy_data import carry_energy_data
+from .helpers.err_get import carry_err_get
 from .helpers.plug_round_trip import (
     PLUG_STORE_KEY,
     PlugRoundTrip,
     apply_plug_round_trip,
     plug_from_options,
 )
-from .helpers.polling import polling_paused
 from .helpers.restart_detector import (
     LOG_VERBS,
     RESTARTS_ATTR_KEY,
@@ -80,31 +61,21 @@ from .helpers.restart_detector import (
     restart_attributes,
 )
 from .helpers.rev40_capabilities import (
-    NO_REPLY_AFTER,
     RETRY_BACKOFF_INITIAL,
-    RETRY_BACKOFF_MAX,
-    MethodVerdict,
     Rev40CapabilityCache,
     async_retry_one_rev40_probe,
-    remember_rev40_cache,
 )
-from .helpers.sys_info import (
-    apply_sys_info,
-    async_fetch_sys_info,
-    async_update_device_versions,
-    carry_sys_info,
-    sys_getinfo_supported,
-    sys_info_has_readback,
-)
+from .helpers.rev40_poll import Rev40PollMixin
+from .helpers.sys_info import carry_sys_info, sys_info_has_readback
 from .pymarstek import MarstekUDPClient
-from .pymarstek.const import CMD_ENERGY_GET_DATA, CMD_ERR_GET
-from .pymarstek.rev40 import parse_energy_get_data, parse_sys_get_info, sys_info_readable
 from .scanner import MarstekScanner
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class MarstekDataUpdateCoordinator(  # type: ignore[misc]
+    Rev40PollMixin, DataUpdateCoordinator[dict[str, Any]]
+):
     """Per-device data update coordinator."""
 
     def __init__(
@@ -149,6 +120,12 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._err_failures = 0
         self._err_backoff = RETRY_BACKOFF_INITIAL
         self._err_next_at = 0.0
+        self._last_time_fetch: float | None = None
+        self._time_listeners: list[CALLBACK_TYPE] = []
+        self._time_failures = 0
+        self._time_backoff = RETRY_BACKOFF_INITIAL
+        self._time_next_at = 0.0
+        self._clock_sync_attempted = False
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -463,24 +440,27 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Use library method to get device status
             # Pass flags to control which data types to fetch
             # Device requires delay between requests for stability (configurable)
-            device_status = carry_err_get(
+            device_status = carry_device_time(
                 self.data,
-                carry_energy_data(
+                carry_err_get(
                     self.data,
-                    carry_sys_info(
+                    carry_energy_data(
                         self.data,
-                        await self.udp_client.get_device_status(
-                            current_ip,
-                            port=current_port,
-                            timeout=request_timeout,
-                            include_pv=include_pv,
-                            include_wifi=include_wifi,
-                            include_em=self.profile.supports_em_status,
-                            include_bat=include_bat,
-                            parallel_requests=parallel_requests,
-                            delay_between_requests=request_delay,
-                            previous_status=self.data,  # Preserve values on partial failures
-                            profile=self.profile,
+                        carry_sys_info(
+                            self.data,
+                            await self.udp_client.get_device_status(
+                                current_ip,
+                                port=current_port,
+                                timeout=request_timeout,
+                                include_pv=include_pv,
+                                include_wifi=include_wifi,
+                                include_em=self.profile.supports_em_status,
+                                include_bat=include_bat,
+                                parallel_requests=parallel_requests,
+                                delay_between_requests=request_delay,
+                                previous_status=self.data,  # Preserve values on partial failures
+                                profile=self.profile,
+                            ),
                         ),
                     ),
                 ),
@@ -499,6 +479,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._async_poll_sys_info(device_status, current_ip, current_port)
             await self._async_poll_energy_data(device_status, current_ip, current_port)
             await self._async_poll_err_get(device_status, current_ip, current_port)
+            await self._async_poll_time(device_status, current_ip, current_port)
             self._expire_stale_lifetime(device_status)
             _LOGGER.debug(
                 "Device %s poll done: SOC %s%%, Power %sW, Mode %s, Status %s "
@@ -682,289 +663,6 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def sys_info_has(self, key: str) -> bool:
         """Return True when the last Sys.GetInfo stored this field."""
         return sys_info_has_readback(self.data, key)
-
-    @callback
-    def async_add_sys_info_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
-        """Call *listener* when Sys.GetInfo becomes supported."""
-        self._sys_info_listeners.append(listener)
-
-        def _remove() -> None:
-            if listener in self._sys_info_listeners:
-                self._sys_info_listeners.remove(listener)
-
-        return _remove
-
-    async def async_sys_getinfo_ready(self) -> None:
-        """Fetch Sys.GetInfo once the probe says the read is supported."""
-        if not sys_getinfo_supported(self.rev40):
-            return
-        for listener in list(self._sys_info_listeners):
-            listener()
-        reply = self.rev40.sys_info_reply
-        self.rev40.sys_info_reply = None
-        if isinstance(reply, dict):
-            info = parse_sys_get_info(reply)
-            if sys_info_readable(info):
-                data = dict(self.data or {})
-                apply_sys_info(data, info)
-                async_update_device_versions(self.hass, self._entry, info)
-                self._last_sys_info_fetch = time.monotonic()
-                self.async_set_updated_data(data)
-                return
-        await self.async_refresh_sys_info(force=True)
-
-    async def async_refresh_sys_info(self, *, force: bool = False) -> None:
-        """Read Sys.GetInfo and publish it. Failures leave other data alone."""
-        if not sys_getinfo_supported(self.rev40):
-            return
-        now = time.monotonic()
-        if not force and not self._interval_elapsed(
-            self._last_sys_info_fetch, now, float(SYS_INFO_POLL_INTERVAL)
-        ):
-            return
-        data = dict(self.data or {})
-        async with polling_paused(self.udp_client, self.device_ip):
-            stored = await self._async_store_sys_info(data, self.device_ip, self.device_port)
-        if stored:
-            self.async_set_updated_data(data)
-
-    async def _async_poll_sys_info(
-        self, device_status: dict[str, Any], host: str, port: int
-    ) -> None:
-        """Include Sys.GetInfo in this poll when the 10 minute interval elapsed."""
-        if not sys_getinfo_supported(self.rev40):
-            return
-        now = time.monotonic()
-        if not self._interval_elapsed(
-            self._last_sys_info_fetch, now, float(SYS_INFO_POLL_INTERVAL)
-        ):
-            return
-        await self._async_store_sys_info(device_status, host, port)
-
-    async def _async_store_sys_info(self, data: dict[str, Any], host: str, port: int) -> bool:
-        """Fetch Sys.GetInfo into *data*. Return False when the read failed."""
-        self._last_sys_info_fetch = time.monotonic()
-        info = await async_fetch_sys_info(
-            self.udp_client,
-            host,
-            port,
-            self._get_request_timeout(),
-        )
-        if info is None:
-            return False
-        apply_sys_info(data, info)
-        async_update_device_versions(self.hass, self._entry, info)
-        return True
-
-    @callback
-    def async_add_energy_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
-        """Call *listener* when Energy.GetData becomes supported."""
-        self._energy_listeners.append(listener)
-
-        def _remove() -> None:
-            if listener in self._energy_listeners:
-                self._energy_listeners.remove(listener)
-
-        return _remove
-
-    async def async_energy_getdata_ready(self) -> None:
-        """Fetch Energy.GetData once the probe says the read is supported."""
-        if not energy_getdata_supported(self.rev40):
-            return
-        for listener in list(self._energy_listeners):
-            listener()
-        reply = self.rev40.energy_reply
-        self.rev40.energy_reply = None
-        if isinstance(reply, dict):
-            info = parse_energy_get_data(reply)
-            if energy_data_readable(info):
-                data = dict(self.data or {})
-                apply_energy_data(data, info)
-                self._last_energy_fetch = time.monotonic()
-                self._last_energy_success_at = time.time()
-                self.async_set_updated_data(data)
-                return
-        await self.async_refresh_energy_data(force=True)
-
-    async def async_refresh_energy_data(self, *, force: bool = False) -> None:
-        """Read Energy.GetData and publish it. Failures leave other data alone."""
-        if not self._energy_read_due(time.monotonic(), force=force):
-            return
-        data = dict(self.data or {})
-        async with polling_paused(self.udp_client, self.device_ip):
-            stored = await self._async_store_energy_data(data, self.device_ip, self.device_port)
-        if stored:
-            self.async_set_updated_data(data)
-
-    async def _async_poll_energy_data(
-        self, device_status: dict[str, Any], host: str, port: int
-    ) -> None:
-        """Include Energy.GetData in this poll when the 5 minute interval elapsed."""
-        if not self._energy_read_due(time.monotonic(), force=False):
-            return
-        await self._async_store_energy_data(device_status, host, port)
-
-    def _energy_read_due(self, now: float, *, force: bool) -> bool:
-        """Return True when a supported Energy.GetData read may be sent."""
-        if not energy_getdata_supported(self.rev40):
-            return False
-        if force:
-            return True
-        if self._energy_failures:
-            return now >= self._energy_next_at
-        return self._interval_elapsed(
-            self._last_energy_fetch, now, float(ENERGY_DATA_POLL_INTERVAL)
-        )
-
-    async def _async_store_energy_data(self, data: dict[str, Any], host: str, port: int) -> bool:
-        """Fetch Energy.GetData into *data*. Return True when *data* changed."""
-        self._last_energy_fetch = time.monotonic()
-        info, outcome = await async_fetch_energy_data(
-            self.udp_client,
-            host,
-            port,
-            self._get_request_timeout(),
-        )
-        if outcome == "unsupported":
-            await self._async_mark_energy_unsupported()
-            return True
-        if outcome != "ok" or info is None:
-            failed = self._note_energy_failure(data)
-            return self._expire_stale_lifetime(data) or failed
-        self._energy_failures = 0
-        self._energy_backoff = RETRY_BACKOFF_INITIAL
-        self._energy_next_at = 0.0
-        self._last_energy_success_at = time.time()
-        apply_energy_data(data, info)
-        return True
-
-    def _note_energy_failure(self, data: dict[str, Any]) -> bool:
-        """Back off after a transient Energy.GetData error. Return True if data changed."""
-        self._energy_failures += 1
-        if self._energy_failures > 1:
-            self._energy_backoff = min(self._energy_backoff * 2, RETRY_BACKOFF_MAX)
-        self._energy_next_at = time.monotonic() + self._energy_backoff
-        if self._energy_failures < NO_REPLY_AFTER:
-            return False
-        clear_period_energy(data)
-        return True
-
-    def _expire_stale_lifetime(self, data: dict[str, Any]) -> bool:
-        """Clear lifetime totals after 24 hours without a successful read."""
-        last_success = self._last_energy_success_at
-        if last_success is None:
-            return False
-        if time.time() - last_success < ENERGY_LIFETIME_STALE_SECONDS:
-            return False
-        return clear_lifetime_energy(data)
-
-    @callback
-    def async_add_err_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
-        """Call *listener* when Err.Get becomes supported."""
-        self._err_listeners.append(listener)
-
-        def _remove() -> None:
-            if listener in self._err_listeners:
-                self._err_listeners.remove(listener)
-
-        return _remove
-
-    async def async_err_get_ready(self) -> None:
-        """Publish Err.Get once the probe says the read is supported."""
-        if not err_get_supported(self.rev40):
-            return
-        for listener in list(self._err_listeners):
-            listener()
-        reply = self.rev40.err_reply
-        self.rev40.err_reply = None
-        if isinstance(reply, dict) and err_get_readable(reply):
-            data = dict(self.data or {})
-            apply_err_get(data, reply)
-            self._last_err_fetch = time.monotonic()
-            self.async_set_updated_data(data)
-            return
-        await self.async_refresh_err_get(force=True)
-
-    async def async_refresh_err_get(self, *, force: bool = False) -> None:
-        """Read Err.Get and publish it. Failures leave other data alone."""
-        if not self._err_read_due(time.monotonic(), force=force):
-            return
-        data = dict(self.data or {})
-        async with polling_paused(self.udp_client, self.device_ip):
-            stored = await self._async_store_err_get(data, self.device_ip, self.device_port)
-        if stored:
-            self.async_set_updated_data(data)
-
-    async def _async_poll_err_get(
-        self, device_status: dict[str, Any], host: str, port: int
-    ) -> None:
-        """Include Err.Get in this poll when the 5 minute interval elapsed."""
-        if not self._err_read_due(time.monotonic(), force=False):
-            return
-        await self._async_store_err_get(device_status, host, port)
-
-    def _err_read_due(self, now: float, *, force: bool) -> bool:
-        """Return True when a supported Err.Get read may be sent."""
-        if not err_get_supported(self.rev40):
-            return False
-        if force:
-            return True
-        if self._err_failures:
-            return now >= self._err_next_at
-        return self._interval_elapsed(self._last_err_fetch, now, float(ERR_GET_POLL_INTERVAL))
-
-    async def _async_store_err_get(self, data: dict[str, Any], host: str, port: int) -> bool:
-        """Fetch Err.Get into *data*. Return True when *data* changed."""
-        self._last_err_fetch = time.monotonic()
-        response, outcome = await async_fetch_err_get(
-            self.udp_client,
-            host,
-            port,
-            self._get_request_timeout(),
-        )
-        if outcome == "unsupported":
-            await self._async_mark_err_unsupported()
-            return True
-        if outcome != "ok" or response is None:
-            return self._note_err_failure(data)
-        self._err_failures = 0
-        self._err_backoff = RETRY_BACKOFF_INITIAL
-        self._err_next_at = 0.0
-        apply_err_get(data, response)
-        return True
-
-    def _note_err_failure(self, data: dict[str, Any]) -> bool:
-        """Back off after a transient Err.Get error. Return True if data changed."""
-        self._err_failures += 1
-        if self._err_failures > 1:
-            self._err_backoff = min(self._err_backoff * 2, RETRY_BACKOFF_MAX)
-        self._err_next_at = time.monotonic() + self._err_backoff
-        if self._err_failures < NO_REPLY_AFTER:
-            return False
-        clear_err_get(data)
-        return True
-
-    async def _async_mark_err_unsupported(self) -> None:
-        """Store an unsupported Err.Get verdict and stop polling that read."""
-        self.rev40.methods[CMD_ERR_GET] = MethodVerdict.UNSUPPORTED
-        self.rev40.note_unsupported(CMD_ERR_GET)
-        await remember_rev40_cache(
-            self.hass,
-            self._entry.entry_id,
-            self.rev40,
-            restore_on_setup=False,
-        )
-
-    async def _async_mark_energy_unsupported(self) -> None:
-        """Store an unsupported Energy.GetData verdict and stop polling that read."""
-        self.rev40.methods[CMD_ENERGY_GET_DATA] = MethodVerdict.UNSUPPORTED
-        self.rev40.note_unsupported(CMD_ENERGY_GET_DATA)
-        await remember_rev40_cache(
-            self.hass,
-            self._entry.entry_id,
-            self.rev40,
-            restore_on_setup=False,
-        )
 
     def _schedule_rev40_retry(self) -> None:
         """Retry one timed-out Rev 4.0 read after the poll, when backoff allows."""
