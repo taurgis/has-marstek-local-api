@@ -79,6 +79,7 @@ class MarstekSensorEntityDescription(SensorEntityDescription):  # type: ignore[m
         | None
     ) = None
     exists_fn: Callable[[dict[str, Any]], bool] = lambda data: True
+    last_reset_key: str | None = None
 
 
 def _value_from_data(key: str, data: dict[str, Any]) -> StateType:
@@ -704,6 +705,59 @@ def _pv_sensor_descriptions() -> tuple[MarstekSensorEntityDescription, ...]:
                 )
             )
     return tuple(descriptions)
+
+
+def _energy_data_value(
+    key: str,
+) -> Callable[
+    [MarstekDataUpdateCoordinator, dict[str, Any], ConfigEntry | None],
+    StateType,
+]:
+    """Read one Energy.GetData counter from coordinator data."""
+
+    def _value(
+        coordinator: MarstekDataUpdateCoordinator,
+        _info: dict[str, Any],
+        _entry: ConfigEntry | None,
+    ) -> StateType:
+        return _value_from_data(key, coordinator.data or {})
+
+    return _value
+
+
+def _energy_data_sensor(
+    key: str,
+    data_key: str,
+    *,
+    lifetime: bool,
+) -> MarstekSensorEntityDescription:
+    """Build one Energy.GetData sensor in kWh."""
+    return MarstekSensorEntityDescription(
+        key=key,
+        translation_key=key,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=(SensorStateClass.TOTAL_INCREASING if lifetime else SensorStateClass.TOTAL),
+        entity_registry_enabled_default=lifetime,
+        suggested_display_precision=2,
+        last_reset_key=None
+        if lifetime
+        else ("energy_day_reset" if key.startswith("energy_day_") else "energy_month_reset"),
+        value_fn=_energy_data_value(data_key),
+    )
+
+
+# Created only after the Rev 4.0 probe says Energy.GetData is supported.
+# Lifetime charge and discharge start enabled for the Energy dashboard.
+# Day and month totals reset, so they start disabled.
+ENERGY_DATA_SENSORS: tuple[MarstekSensorEntityDescription, ...] = (
+    _energy_data_sensor("energy_total_charge", "energy_total_charge", lifetime=True),
+    _energy_data_sensor("energy_total_discharge", "energy_total_discharge", lifetime=True),
+    _energy_data_sensor("energy_day_charge", "energy_day_charge", lifetime=False),
+    _energy_data_sensor("energy_day_discharge", "energy_day_discharge", lifetime=False),
+    _energy_data_sensor("energy_mon_charge", "energy_mon_charge", lifetime=False),
+    _energy_data_sensor("energy_mon_discharge", "energy_mon_discharge", lifetime=False),
+)
 
 
 PV_SENSORS = _pv_sensor_descriptions()

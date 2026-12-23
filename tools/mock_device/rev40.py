@@ -54,6 +54,12 @@ class Rev40State:
         self.clock_offset = timedelta(0)
         self.reboot_type: int | None = None
         self._err_ticks = 0
+        self._energy_day: str | None = None
+        self._energy_month: str | None = None
+        self._day_charge_base = 0
+        self._day_discharge_base = 0
+        self._mon_charge_base = 0
+        self._mon_discharge_base = 0
 
     def now(self) -> datetime:
         """Return the mock device clock."""
@@ -106,7 +112,7 @@ def handle_rev40(
             firmware_ver=firmware_ver,
         )
     if method == "Energy.GetData":
-        return _energy_get_data(request_id, src, state)
+        return _energy_get_data(request_id, src, state, rev40)
     if method == "Err.Get":
         return {
             "id": request_id,
@@ -194,19 +200,39 @@ def _sys_get_info(
     }
 
 
-def _energy_get_data(request_id: int, src: str, state: dict[str, Any]) -> dict[str, Any]:
-    """Return Energy.GetData counters in 0.01 kWh from live simulator totals."""
+def _energy_get_data(
+    request_id: int,
+    src: str,
+    state: dict[str, Any],
+    rev40: Rev40State,
+) -> dict[str, Any]:
+    """Return Energy.GetData counters in 0.01 kWh from live simulator totals.
+
+    Day and month counters follow the mock clock and reset when that period
+    rolls over. Lifetime totals only increase.
+    """
     charged = _wh_to_centi_kwh(state.get("total_grid_input_energy", 0))
     discharged = _wh_to_centi_kwh(state.get("total_grid_output_energy", 0))
+    clock = rev40.now()
+    day = clock.date().isoformat()
+    month = f"{clock.year:04d}-{clock.month:02d}"
+    if rev40._energy_day != day:
+        rev40._energy_day = day
+        rev40._day_charge_base = charged
+        rev40._day_discharge_base = discharged
+    if rev40._energy_month != month:
+        rev40._energy_month = month
+        rev40._mon_charge_base = charged
+        rev40._mon_discharge_base = discharged
     return {
         "id": request_id,
         "src": src,
         "result": {
             "id": 0,
-            "day_charge": charged % 500,
-            "day_discharge": discharged % 500,
-            "mon_charge": charged % 4000,
-            "mon_discharge": discharged % 4000,
+            "day_charge": max(0, charged - rev40._day_charge_base),
+            "day_discharge": max(0, discharged - rev40._day_discharge_base),
+            "mon_charge": max(0, charged - rev40._mon_charge_base),
+            "mon_discharge": max(0, discharged - rev40._mon_discharge_base),
             "total_charge": charged,
             "total_discharge": discharged,
         },

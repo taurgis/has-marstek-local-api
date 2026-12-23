@@ -151,6 +151,21 @@ These appear only when the battery answers `Sys.GetInfo`. The integration reads 
 
 **Max charge power** starts enabled. It is the charge limit in watts, it changes rarely, and it tells you why charging is capped. The version sensors and the Bluetooth connection stay disabled by default, like the other rarely used diagnostics. The device page software version stays the discovery firmware number. The EMS application version is the diagnostic sensor. The hardware version shows the boot version, because `Sys.GetInfo` reports no separate hardware revision.
 
+### Energy.GetData sensors
+
+These appear only when the battery answers `Energy.GetData`. The integration reads that method every 5 minutes. Counters arrive in 0.01 kWh and are shown in kWh. A failed read keeps the last values and does not make the other entities unavailable. The method reports charge and discharge only. Solar and grid totals stay on the existing `ES.GetStatus` sensors.
+
+| Entity name | Key | Unit | State class | Default |
+|---|---|---|---|---|
+| Total charge energy | `energy_total_charge` | kWh | `total_increasing` | Enabled |
+| Total discharge energy | `energy_total_discharge` | kWh | `total_increasing` | Enabled |
+| Daily charge energy | `energy_day_charge` | kWh | `total` | Disabled |
+| Daily discharge energy | `energy_day_discharge` | kWh | `total` | Disabled |
+| Monthly charge energy | `energy_mon_charge` | kWh | `total` | Disabled |
+| Monthly discharge energy | `energy_mon_discharge` | kWh | `total` | Disabled |
+
+Lifetime totals start enabled and can be used on the Energy dashboard. A lower lifetime reading is ignored so the total stays monotonic. Day and month totals start disabled. They use `state_class: total` and update `last_reset` when the day or month rolls over, or when the counter falls inside the same period. `total_increasing` would also fit a counter that resets to zero, but `total` with `last_reset` records the reset moment instead of inferring it from a drop.
+
 ## Battery low and charging
 
 These two sensors are what Home Assistant's [battery automations](https://www.home-assistant.io/integrations/battery/) look for. **Battery level** (`battery_soc`, device class `battery`, unit %) is the target for **Battery level**, **Battery level changed**, and **Battery level crossed threshold**. There is one device per config entry, so there is no separate aggregate sensor.

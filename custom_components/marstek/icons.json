@@ -249,6 +249,24 @@
           "disconnected": "mdi:bluetooth-off"
         }
       },
+      "energy_total_charge": {
+        "default": "mdi:battery-arrow-up"
+      },
+      "energy_total_discharge": {
+        "default": "mdi:battery-arrow-down"
+      },
+      "energy_day_charge": {
+        "default": "mdi:battery-arrow-up"
+      },
+      "energy_day_discharge": {
+        "default": "mdi:battery-arrow-down"
+      },
+      "energy_mon_charge": {
+        "default": "mdi:battery-arrow-up"
+      },
+      "energy_mon_discharge": {
+        "default": "mdi:battery-arrow-down"
+      },
       "max_charge_power": {
         "default": "mdi:battery-charging"
       }

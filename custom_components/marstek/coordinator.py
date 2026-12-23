@@ -36,6 +36,7 @@ from .const import (
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_UDP_PORT,
     DOMAIN,
+    ENERGY_DATA_POLL_INTERVAL,
     INITIAL_SETUP_REQUEST_DELAY,
     SYS_INFO_POLL_INTERVAL,
     WIFI_STATUS_KEYS,
@@ -44,6 +45,13 @@ from .firmware_profile import FirmwareProfile, resolve_firmware_profile
 from .helpers.boot_pulse import async_track_boot_pulses, plug_power_entity
 from .helpers.capacity_store import CapacityEstimateStore
 from .helpers.coordinator_helpers import raise_if_invalid_status
+from .helpers.energy_data import (
+    apply_energy_data,
+    async_fetch_energy_data,
+    carry_energy_data,
+    energy_data_readable,
+    energy_getdata_supported,
+)
 from .helpers.plug_round_trip import (
     PLUG_STORE_KEY,
     PlugRoundTrip,
@@ -72,7 +80,7 @@ from .helpers.sys_info import (
     sys_info_has_readback,
 )
 from .pymarstek import MarstekUDPClient
-from .pymarstek.rev40 import parse_sys_get_info, sys_info_readable
+from .pymarstek.rev40 import parse_energy_get_data, parse_sys_get_info, sys_info_readable
 from .scanner import MarstekScanner
 
 _LOGGER = logging.getLogger(__name__)
@@ -117,6 +125,8 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_bat_fetch: float | None = None  # Slow interval (battery details)
         self._last_sys_info_fetch: float | None = None
         self._sys_info_listeners: list[CALLBACK_TYPE] = []
+        self._last_energy_fetch: float | None = None
+        self._energy_listeners: list[CALLBACK_TYPE] = []
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -431,20 +441,23 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Use library method to get device status
             # Pass flags to control which data types to fetch
             # Device requires delay between requests for stability (configurable)
-            device_status = carry_sys_info(
+            device_status = carry_energy_data(
                 self.data,
-                await self.udp_client.get_device_status(
-                    current_ip,
-                    port=current_port,
-                    timeout=request_timeout,
-                    include_pv=include_pv,
-                    include_wifi=include_wifi,
-                    include_em=self.profile.supports_em_status,
-                    include_bat=include_bat,
-                    parallel_requests=parallel_requests,
-                    delay_between_requests=request_delay,
-                    previous_status=self.data,  # Preserve values on partial failures
-                    profile=self.profile,
+                carry_sys_info(
+                    self.data,
+                    await self.udp_client.get_device_status(
+                        current_ip,
+                        port=current_port,
+                        timeout=request_timeout,
+                        include_pv=include_pv,
+                        include_wifi=include_wifi,
+                        include_em=self.profile.supports_em_status,
+                        include_bat=include_bat,
+                        parallel_requests=parallel_requests,
+                        delay_between_requests=request_delay,
+                        previous_status=self.data,  # Preserve values on partial failures
+                        profile=self.profile,
+                    ),
                 ),
             )
 
@@ -459,6 +472,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Check if we actually got valid data
             raise_if_invalid_status(current_ip, device_status, _LOGGER)
             await self._async_poll_sys_info(device_status, current_ip, current_port)
+            await self._async_poll_energy_data(device_status, current_ip, current_port)
             _LOGGER.debug(
                 "Device %s poll done: SOC %s%%, Power %sW, Mode %s, Status %s "
                 "(pv=%s, wifi=%s, bat=%s)",
@@ -713,6 +727,77 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
         apply_sys_info(data, info)
         async_update_device_versions(self.hass, self._entry, info)
+        return True
+
+    @callback
+    def async_add_energy_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        """Call *listener* when Energy.GetData becomes supported."""
+        self._energy_listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._energy_listeners:
+                self._energy_listeners.remove(listener)
+
+        return _remove
+
+    async def async_energy_getdata_ready(self) -> None:
+        """Fetch Energy.GetData once the probe says the read is supported."""
+        if not energy_getdata_supported(self.rev40):
+            return
+        for listener in list(self._energy_listeners):
+            listener()
+        reply = self.rev40.energy_reply
+        self.rev40.energy_reply = None
+        if isinstance(reply, dict):
+            info = parse_energy_get_data(reply)
+            if energy_data_readable(info):
+                data = dict(self.data or {})
+                apply_energy_data(data, info)
+                self._last_energy_fetch = time.monotonic()
+                self.async_set_updated_data(data)
+                return
+        await self.async_refresh_energy_data(force=True)
+
+    async def async_refresh_energy_data(self, *, force: bool = False) -> None:
+        """Read Energy.GetData and publish it. Failures leave other data alone."""
+        if not energy_getdata_supported(self.rev40):
+            return
+        now = time.monotonic()
+        if not force and not self._interval_elapsed(
+            self._last_energy_fetch, now, float(ENERGY_DATA_POLL_INTERVAL)
+        ):
+            return
+        data = dict(self.data or {})
+        async with polling_paused(self.udp_client, self.device_ip):
+            stored = await self._async_store_energy_data(data, self.device_ip, self.device_port)
+        if stored:
+            self.async_set_updated_data(data)
+
+    async def _async_poll_energy_data(
+        self, device_status: dict[str, Any], host: str, port: int
+    ) -> None:
+        """Include Energy.GetData in this poll when the 5 minute interval elapsed."""
+        if not energy_getdata_supported(self.rev40):
+            return
+        now = time.monotonic()
+        if not self._interval_elapsed(
+            self._last_energy_fetch, now, float(ENERGY_DATA_POLL_INTERVAL)
+        ):
+            return
+        await self._async_store_energy_data(device_status, host, port)
+
+    async def _async_store_energy_data(self, data: dict[str, Any], host: str, port: int) -> bool:
+        """Fetch Energy.GetData into *data*. Return False when the read failed."""
+        self._last_energy_fetch = time.monotonic()
+        info = await async_fetch_energy_data(
+            self.udp_client,
+            host,
+            port,
+            self._get_request_timeout(),
+        )
+        if info is None:
+            return False
+        apply_energy_data(data, info)
         return True
 
     def _schedule_rev40_retry(self) -> None:

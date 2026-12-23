@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorEntity
@@ -17,9 +18,11 @@ from .capacity_estimator import CARD_ATTRIBUTES
 from .const import BAT_STATUS_KEYS, EM_STATUS_KEYS
 from .coordinator import MarstekDataUpdateCoordinator
 from .entity import MarstekEntity
+from .helpers.energy_data import energy_getdata_supported
 from .helpers.restart_detector import RESTART_CARD_ATTRIBUTES
 from .helpers.sensor_descriptions import (
     API_STABILITY_SENSORS,
+    ENERGY_DATA_SENSORS,
     PV_SENSORS,
     SENSORS,
     SYS_INFO_SENSORS,
@@ -171,6 +174,15 @@ class MarstekSensor(MarstekEntity, RestoreSensor, SensorEntity):
             self.coordinator, self._device_info, self._config_entry
         )
 
+    @property
+    def last_reset(self) -> datetime | None:
+        """Return the period start for a day or month Energy.GetData total."""
+        key = self.entity_description.last_reset_key
+        if key is None or self.coordinator.data is None:
+            return None
+        value = self.coordinator.data.get(key)
+        return value if isinstance(value, datetime) else None
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -235,3 +247,20 @@ async def async_setup_entry(
     config_entry.async_on_unload(
         coordinator.async_add_sys_info_listener(_async_add_sys_info_sensors)
     )
+
+    added_energy = False
+
+    @callback
+    def _async_add_energy_sensors() -> None:
+        """Add Energy.GetData sensors once the probe says the read is supported."""
+        nonlocal added_energy
+        if added_energy or not energy_getdata_supported(coordinator.rev40):
+            return
+        added_energy = True
+        async_add_entities(
+            MarstekSensor(coordinator, device_info, description, config_entry)
+            for description in ENERGY_DATA_SENSORS
+        )
+
+    _async_add_energy_sensors()
+    config_entry.async_on_unload(coordinator.async_add_energy_listener(_async_add_energy_sensors))
