@@ -98,8 +98,9 @@ def _probe_methods(client: Any) -> list[str]:
 async def _finish_rev40(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """Wait for the setup probe and any in-flight retry."""
     coordinator = entry.runtime_data.coordinator
-    if coordinator.rev40_task is not None:
-        await coordinator.rev40_task
+    async with asyncio.timeout(10):
+        while not coordinator.rev40.setup_settled:
+            await asyncio.sleep(0)
     retry = coordinator._rev40_retry_task
     if retry is not None:
         await retry
@@ -131,6 +132,10 @@ def test_classify_probe_reply_matrix() -> None:
     assert classify_probe_reply({"error": {"code": -1, "data": 425}}) is MethodVerdict.UNSUPPORTED
     assert (
         classify_probe_reply({"error": {"code": -32700, "message": "Parse error"}})
+        is MethodVerdict.UNKNOWN
+    )
+    assert (
+        classify_probe_reply({"error": {"code": -32602, "message": "Invalid params"}})
         is MethodVerdict.UNKNOWN
     )
     assert classify_probe_reply(None) is MethodVerdict.MALFORMED
@@ -418,6 +423,33 @@ async def test_three_timeouts_become_no_reply(hass: HomeAssistant) -> None:
     assert cache.needs_retry() is False
     for method in READS:
         assert cache.verdict(method) is MethodVerdict.NO_REPLY
+
+
+async def test_repeated_invalid_params_back_off_then_no_reply(hass: HomeAssistant) -> None:
+    """A -32602 reply backs off like a timeout and becomes no-reply after three tries."""
+    invalid = {"id": 1, "error": {"code": -32602, "message": "Invalid params"}}
+    entry = _entry()
+    client = _client_with_probe(invalid)
+    await _setup(hass, entry, client)
+    cache = entry.runtime_data.coordinator.rev40
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO]
+    assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.UNKNOWN
+    assert cache.needs_retry()
+    assert cache.next_retry_at > 0.0
+
+    await entry.runtime_data.coordinator.async_refresh()
+    await _finish_rev40(hass, entry)
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO]
+
+    for _ in range(2):
+        cache.next_retry_at = 0.0
+        await entry.runtime_data.coordinator.async_refresh()
+        await _finish_rev40(hass, entry)
+        cache = entry.runtime_data.coordinator.rev40
+    assert cache.needs_retry() is False
+    for method in READS:
+        assert cache.verdict(method) is MethodVerdict.NO_REPLY
+    assert _probe_methods(client) == [CMD_SYS_GET_INFO, CMD_SYS_GET_INFO, CMD_SYS_GET_INFO]
 
 
 async def test_setup_timeout_then_retry_does_not_reload(hass: HomeAssistant) -> None:

@@ -3,9 +3,10 @@
 After the first refresh the integration asks each Rev 4.0 *read* method and
 stores a final verdict. ``-32601``, ``424`` and ``425`` mean the firmware
 does not implement the method. A non-dict result is a final ``malformed``
-verdict. Timeouts stay unknown, the current round stops, and a later poll
-retries one method after exponential backoff. Reset-prone firmware is never
-probed.
+verdict. Timeouts and other JSON-RPC errors stay unknown, the current round
+stops, and a later poll retries one method after exponential backoff.
+Three consecutive timeouts or transient errors store a final ``no_reply``
+verdict. Reset-prone firmware is never probed.
 
 The setup path does not wait for these reads. They run in a background task
 with a short fixed timeout, one at a time, while polling is paused.
@@ -131,6 +132,7 @@ class Rev40CapabilityCache:
     consecutive_timeouts: int = 0
     retry_backoff: float = RETRY_BACKOFF_INITIAL
     next_retry_at: float = 0.0
+    setup_settled: bool = False
     _logged_unsupported: set[str] = field(default_factory=set)
 
     def verdict(self, method: str) -> MethodVerdict:
@@ -172,6 +174,7 @@ class Rev40CapabilityCache:
             consecutive_timeouts=self.consecutive_timeouts,
             retry_backoff=self.retry_backoff,
             next_retry_at=self.next_retry_at,
+            setup_settled=self.setup_settled,
         )
         clone._logged_unsupported = set(self._logged_unsupported)
         return clone
@@ -235,6 +238,7 @@ def _empty_cache(profile: FirmwareProfile, *, skip_reason: str | None) -> Rev40C
 
 def _replace_cache(cache: Rev40CapabilityCache, fresh: Rev40CapabilityCache) -> None:
     """Copy *fresh* onto the live cache object the coordinator already holds."""
+    settled = cache.setup_settled
     cache.firmware_version = fresh.firmware_version
     cache.probed = fresh.probed
     cache.skip_reason = fresh.skip_reason
@@ -242,6 +246,7 @@ def _replace_cache(cache: Rev40CapabilityCache, fresh: Rev40CapabilityCache) -> 
     cache.consecutive_timeouts = fresh.consecutive_timeouts
     cache.retry_backoff = fresh.retry_backoff
     cache.next_retry_at = fresh.next_retry_at
+    cache.setup_settled = settled
     cache._logged_unsupported = set(fresh._logged_unsupported)
 
 
@@ -347,7 +352,7 @@ def _mark_no_reply(cache: Rev40CapabilityCache) -> None:
 
 
 def _schedule_retry(cache: Rev40CapabilityCache, now: float) -> None:
-    """Count a timeout and either back off or store no-reply."""
+    """Count a timeout or transient error and either back off or store no-reply."""
     cache.consecutive_timeouts += 1
     if cache.consecutive_timeouts >= NO_REPLY_AFTER:
         _mark_no_reply(cache)
@@ -392,7 +397,7 @@ async def async_probe_rev40_capabilities(
                 break
             sent += 1
             outcome = await _async_probe_one(udp_client, host, port, method)
-            if outcome == "timeout":
+            if outcome in {"timeout", MethodVerdict.UNKNOWN}:
                 _schedule_retry(cache, time.monotonic())
                 break
             cache.methods[method] = MethodVerdict(outcome)
@@ -402,14 +407,11 @@ async def async_probe_rev40_capabilities(
                     host,
                     method,
                 )
-            if outcome != MethodVerdict.UNKNOWN:
-                cache.consecutive_timeouts = 0
-                cache.retry_backoff = RETRY_BACKOFF_INITIAL
-                cache.next_retry_at = 0.0
+            cache.consecutive_timeouts = 0
+            cache.retry_backoff = RETRY_BACKOFF_INITIAL
+            cache.next_retry_at = 0.0
 
     cache.probed = not cache.needs_retry()
-    if cache.needs_retry() and cache.next_retry_at == 0.0:
-        cache.next_retry_at = time.monotonic()
     return cache
 
 
@@ -500,10 +502,13 @@ async def async_run_setup_probe(
     cache: Rev40CapabilityCache,
 ) -> None:
     """Probe after setup without blocking config-entry startup."""
-    if await restore_rev40_cache(hass, entry.entry_id, profile.firmware_version, cache):
-        return
-    await async_probe_rev40_capabilities(udp_client, entry, profile, cache)
-    await remember_rev40_cache(hass, entry.entry_id, cache, restore_on_setup=False)
+    try:
+        if await restore_rev40_cache(hass, entry.entry_id, profile.firmware_version, cache):
+            return
+        await async_probe_rev40_capabilities(udp_client, entry, profile, cache)
+        await remember_rev40_cache(hass, entry.entry_id, cache, restore_on_setup=False)
+    finally:
+        cache.setup_settled = True
 
 
 async def async_retry_one_rev40_probe(

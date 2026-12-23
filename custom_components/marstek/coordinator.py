@@ -131,7 +131,6 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._plug: PlugRoundTrip | None = None
         # Rev 4.0 read verdicts, filled after setup and retried while unknown.
         self.rev40 = Rev40CapabilityCache()
-        self.rev40_task: asyncio.Task[None] | None = None
         self._rev40_retry_task: asyncio.Task[None] | None = None
 
         # Get configured fast polling interval
@@ -625,6 +624,8 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _schedule_rev40_retry(self) -> None:
         """Retry one timed-out Rev 4.0 read after the poll, when backoff allows."""
         if self._entry.state is not ConfigEntryState.LOADED:
+            return
+        if not self.rev40.setup_settled:
             return
         if not self.rev40.retry_due(time.monotonic()):
             return

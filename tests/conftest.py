@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -210,9 +211,12 @@ async def finish_rev40_probe(entry: MockConfigEntry) -> None:
     """Wait until the background Rev 4.0 setup probe has finished."""
     runtime = getattr(entry, "runtime_data", None)
     coordinator = getattr(runtime, "coordinator", None)
-    task = getattr(coordinator, "rev40_task", None)
-    if task is not None:
-        await task
+    cache = getattr(coordinator, "rev40", None)
+    if cache is None:
+        return
+    async with asyncio.timeout(10):
+        while not cache.setup_settled:
+            await asyncio.sleep(0)
 
 
 @pytest.fixture

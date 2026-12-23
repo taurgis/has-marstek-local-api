@@ -24,7 +24,7 @@ from custom_components.marstek.services import (
     SERVICE_REQUEST_DATA_SYNC,
     SERVICE_SET_PASSIVE_MODE,
 )
-from tests.conftest import create_mock_client, patch_marstek_integration
+from tests.conftest import create_mock_client, finish_rev40_probe, patch_marstek_integration
 
 DEVICE_IDENTIFIER = format_mac("AA:BB:CC:DD:EE:FF")
 
@@ -79,9 +79,7 @@ async def test_service_command_failure_retries(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
-        probe = mock_config_entry.runtime_data.coordinator.rev40_task
-        if probe is not None:
-            await probe
+        await finish_rev40_probe(mock_config_entry)
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))

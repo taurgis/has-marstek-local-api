@@ -635,7 +635,7 @@ async def _async_setup_entry_with_client(
 
     # Probe Rev 4.0 reads after the first refresh, off the setup path.
     # Later phases read the cache; this phase does not create entities from it.
-    coordinator.rev40_task = entry.async_create_background_task(
+    entry.async_create_background_task(
         hass,
         async_run_setup_probe(
             hass,

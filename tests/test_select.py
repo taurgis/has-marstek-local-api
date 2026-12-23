@@ -194,9 +194,7 @@ async def test_select_mode_command_failure_retries(hass: HomeAssistant, mock_con
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
-        probe = mock_config_entry.runtime_data.coordinator.rev40_task
-        if probe is not None:
-            await probe
+        await finish_rev40_probe(mock_config_entry)
 
         # Use AUTO mode since PASSIVE is blocked at select level
         await hass.services.async_call(

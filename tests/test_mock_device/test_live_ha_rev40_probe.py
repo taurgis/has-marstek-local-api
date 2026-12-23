@@ -45,9 +45,8 @@ async def test_silent_unknown_methods_do_not_hold_setup(hass: HomeAssistant) -> 
         await hass.async_block_till_done()
 
         assert entry.state == ConfigEntryState.LOADED
-        task = entry.runtime_data.coordinator.rev40_task
-        assert task is not None
-        assert task.done() is False
+        cache = entry.runtime_data.coordinator.rev40
+        assert cache.setup_settled is False
         # Four sequential 10 s reads would hold setup far past one probe timeout.
         assert setup_elapsed < PROBE_TIMEOUT_SECONDS
 
