@@ -37,6 +37,7 @@ from .const import (
     DEFAULT_UDP_PORT,
     DOMAIN,
     INITIAL_SETUP_REQUEST_DELAY,
+    SYS_INFO_POLL_INTERVAL,
     WIFI_STATUS_KEYS,
 )
 from .firmware_profile import FirmwareProfile, resolve_firmware_profile
@@ -49,6 +50,7 @@ from .helpers.plug_round_trip import (
     apply_plug_round_trip,
     plug_from_options,
 )
+from .helpers.polling import polling_paused
 from .helpers.restart_detector import (
     LOG_VERBS,
     RESTARTS_ATTR_KEY,
@@ -61,7 +63,16 @@ from .helpers.rev40_capabilities import (
     Rev40CapabilityCache,
     async_retry_one_rev40_probe,
 )
+from .helpers.sys_info import (
+    apply_sys_info,
+    async_fetch_sys_info,
+    async_update_device_versions,
+    carry_sys_info,
+    sys_getinfo_supported,
+    sys_info_has_readback,
+)
 from .pymarstek import MarstekUDPClient
+from .pymarstek.rev40 import parse_sys_get_info, sys_info_readable
 from .scanner import MarstekScanner
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,6 +115,8 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_pv_fetch: float | None = None  # Medium interval
         self._last_wifi_fetch: float | None = None  # Slow interval (WiFi status)
         self._last_bat_fetch: float | None = None  # Slow interval (battery details)
+        self._last_sys_info_fetch: float | None = None
+        self._sys_info_listeners: list[CALLBACK_TYPE] = []
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -418,18 +431,21 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Use library method to get device status
             # Pass flags to control which data types to fetch
             # Device requires delay between requests for stability (configurable)
-            device_status = await self.udp_client.get_device_status(
-                current_ip,
-                port=current_port,
-                timeout=request_timeout,
-                include_pv=include_pv,
-                include_wifi=include_wifi,
-                include_em=self.profile.supports_em_status,
-                include_bat=include_bat,
-                parallel_requests=parallel_requests,
-                delay_between_requests=request_delay,
-                previous_status=self.data,  # Preserve values on partial failures
-                profile=self.profile,
+            device_status = carry_sys_info(
+                self.data,
+                await self.udp_client.get_device_status(
+                    current_ip,
+                    port=current_port,
+                    timeout=request_timeout,
+                    include_pv=include_pv,
+                    include_wifi=include_wifi,
+                    include_em=self.profile.supports_em_status,
+                    include_bat=include_bat,
+                    parallel_requests=parallel_requests,
+                    delay_between_requests=request_delay,
+                    previous_status=self.data,  # Preserve values on partial failures
+                    profile=self.profile,
+                ),
             )
 
             # Update last fetch times for successful fetches
@@ -442,6 +458,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             # Check if we actually got valid data
             raise_if_invalid_status(current_ip, device_status, _LOGGER)
+            await self._async_poll_sys_info(device_status, current_ip, current_port)
             _LOGGER.debug(
                 "Device %s poll done: SOC %s%%, Power %sW, Mode %s, Status %s "
                 "(pv=%s, wifi=%s, bat=%s)",
@@ -620,6 +637,83 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             translation_placeholders={"host": self.device_ip, "error": error},
             data={"entry_id": self._entry.entry_id},
         )
+
+    def sys_info_has(self, key: str) -> bool:
+        """Return True when the last Sys.GetInfo stored this field."""
+        return sys_info_has_readback(self.data, key)
+
+    @callback
+    def async_add_sys_info_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        """Call *listener* when Sys.GetInfo becomes supported."""
+        self._sys_info_listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._sys_info_listeners:
+                self._sys_info_listeners.remove(listener)
+
+        return _remove
+
+    async def async_sys_getinfo_ready(self) -> None:
+        """Fetch Sys.GetInfo once the probe says the read is supported."""
+        if not sys_getinfo_supported(self.rev40):
+            return
+        for listener in list(self._sys_info_listeners):
+            listener()
+        reply = self.rev40.sys_info_reply
+        self.rev40.sys_info_reply = None
+        if isinstance(reply, dict):
+            info = parse_sys_get_info(reply)
+            if sys_info_readable(info):
+                data = dict(self.data or {})
+                apply_sys_info(data, info)
+                async_update_device_versions(self.hass, self._entry, info)
+                self._last_sys_info_fetch = time.monotonic()
+                self.async_set_updated_data(data)
+                return
+        await self.async_refresh_sys_info(force=True)
+
+    async def async_refresh_sys_info(self, *, force: bool = False) -> None:
+        """Read Sys.GetInfo and publish it. Failures leave other data alone."""
+        if not sys_getinfo_supported(self.rev40):
+            return
+        now = time.monotonic()
+        if not force and not self._interval_elapsed(
+            self._last_sys_info_fetch, now, float(SYS_INFO_POLL_INTERVAL)
+        ):
+            return
+        data = dict(self.data or {})
+        async with polling_paused(self.udp_client, self.device_ip):
+            stored = await self._async_store_sys_info(data, self.device_ip, self.device_port)
+        if stored:
+            self.async_set_updated_data(data)
+
+    async def _async_poll_sys_info(
+        self, device_status: dict[str, Any], host: str, port: int
+    ) -> None:
+        """Include Sys.GetInfo in this poll when the 10 minute interval elapsed."""
+        if not sys_getinfo_supported(self.rev40):
+            return
+        now = time.monotonic()
+        if not self._interval_elapsed(
+            self._last_sys_info_fetch, now, float(SYS_INFO_POLL_INTERVAL)
+        ):
+            return
+        await self._async_store_sys_info(device_status, host, port)
+
+    async def _async_store_sys_info(self, data: dict[str, Any], host: str, port: int) -> bool:
+        """Fetch Sys.GetInfo into *data*. Return False when the read failed."""
+        self._last_sys_info_fetch = time.monotonic()
+        info = await async_fetch_sys_info(
+            self.udp_client,
+            host,
+            port,
+            self._get_request_timeout(),
+        )
+        if info is None:
+            return False
+        apply_sys_info(data, info)
+        async_update_device_versions(self.hass, self._entry, info)
+        return True
 
     def _schedule_rev40_retry(self) -> None:
         """Retry one timed-out Rev 4.0 read after the poll, when backoff allows."""

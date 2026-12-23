@@ -8,7 +8,7 @@ from typing import Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
@@ -22,9 +22,11 @@ from .helpers.sensor_descriptions import (
     API_STABILITY_SENSORS,
     PV_SENSORS,
     SENSORS,
+    SYS_INFO_SENSORS,
     MarstekSensorEntityDescription,
 )
 from .helpers.sensor_stats import COMMAND_STATS_ATTRIBUTES
+from .helpers.sys_info import sys_getinfo_supported
 from .pymarstek.energy_guard import (
     ENERGY_TOTAL_KEYS,
     MAX_PLAUSIBLE_ENERGY_JUMP_WH,
@@ -214,3 +216,22 @@ async def async_setup_entry(
 
     _LOGGER.debug("Device %s sensors set up, total %d", device_ip, len(sensors))
     async_add_entities(sensors)
+
+    added_sys_info = False
+
+    @callback
+    def _async_add_sys_info_sensors() -> None:
+        """Add Sys.GetInfo sensors once the probe says the read is supported."""
+        nonlocal added_sys_info
+        if added_sys_info or not sys_getinfo_supported(coordinator.rev40):
+            return
+        added_sys_info = True
+        async_add_entities(
+            MarstekSensor(coordinator, device_info, description, config_entry)
+            for description in SYS_INFO_SENSORS
+        )
+
+    _async_add_sys_info_sensors()
+    config_entry.async_on_unload(
+        coordinator.async_add_sys_info_listener(_async_add_sys_info_sensors)
+    )

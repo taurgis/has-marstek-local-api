@@ -521,7 +521,10 @@ async def test_capability_reload_restores_verdicts_without_probing_again(
         probes_after_reload = _probe_methods(client)
         cache = entry.runtime_data.coordinator.rev40
         assert cache.verdict(CMD_SYS_GET_INFO) is MethodVerdict.SUPPORTED
-        assert probes_after_reload.count(CMD_SYS_GET_INFO) == 2
+        # The firmware change probes Sys.GetInfo once. The reload restores
+        # that verdict and reads Sys.GetInfo again, because the store keeps
+        # the verdict and not the reply.
+        assert probes_after_reload.count(CMD_SYS_GET_INFO) == 3
 
 
 async def test_firmware_change_timeout_does_not_reload(hass: HomeAssistant) -> None:

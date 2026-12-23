@@ -634,7 +634,7 @@ async def _async_setup_entry_with_client(
     await async_sync_capacity_dashboard(hass)
 
     # Probe Rev 4.0 reads after the first refresh, off the setup path.
-    # Later phases read the cache; this phase does not create entities from it.
+    # A supported Sys.GetInfo verdict then fills the read-back entities.
     entry.async_create_background_task(
         hass,
         async_run_setup_probe(

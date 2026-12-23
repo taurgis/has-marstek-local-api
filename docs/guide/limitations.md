@@ -21,8 +21,8 @@ Over Wi-Fi, even good firmware drops some replies. On a Venus E 3.0 with firmwar
 **There is no password.**
 Anyone on your network can read and control the battery once Open API is on. The integration can't change that. Keep the battery off guest networks.
 
-**Some settings can't be read back.**
-Marstek offers no way to read depth of discharge, Bluetooth advertising, the panel LED, or the stored schedule slots. Home Assistant shows the last value it sent successfully. If you change one of these in the Marstek app, Home Assistant won't know.
+**Some settings can't be read back on older firmware.**
+Firmware that answers `Sys.GetInfo` reports depth of discharge, Bluetooth advertising, and the panel LED. Home Assistant reads those values every 10 minutes and again after a write. Older firmware has no such read. Home Assistant then shows the last value it sent successfully. Stored schedule slots still cannot be read back. If you change a schedule in the Marstek app, Home Assistant won't know.
 
 **Venus C can stop charging from solar.**
 On Venus C, polling competes with the battery's own grid-meter link for one Wi-Fi channel. In Auto mode this can stop charging from excess solar. No firmware fixes it yet. See the [Venus C caveat](supported-devices.md#venus-c-caveat).

@@ -229,6 +229,28 @@
       },
       "api_success_rate_es_set_mode": {
         "default": "mdi:percent"
+      },
+      "ems_app_version": {
+        "default": "mdi:chip"
+      },
+      "bms_version": {
+        "default": "mdi:chip"
+      },
+      "inverter_version": {
+        "default": "mdi:chip"
+      },
+      "boot_version": {
+        "default": "mdi:chip"
+      },
+      "ble_connected": {
+        "default": "mdi:bluetooth",
+        "state": {
+          "connected": "mdi:bluetooth-connect",
+          "disconnected": "mdi:bluetooth-off"
+        }
+      },
+      "max_charge_power": {
+        "default": "mdi:battery-charging"
       }
     },
     "binary_sensor": {

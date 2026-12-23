@@ -582,6 +582,87 @@ SENSORS: tuple[MarstekSensorEntityDescription, ...] = (
 )
 
 
+def _sys_info_value(
+    key: str,
+) -> Callable[
+    [MarstekDataUpdateCoordinator, dict[str, Any], ConfigEntry | None],
+    StateType,
+]:
+    """Read one Sys.GetInfo field from coordinator data."""
+
+    def _value(
+        coordinator: MarstekDataUpdateCoordinator,
+        _info: dict[str, Any],
+        _entry: ConfigEntry | None,
+    ) -> StateType:
+        return _value_from_data(key, coordinator.data or {})
+
+    return _value
+
+
+def _ble_connected_value(
+    coordinator: MarstekDataUpdateCoordinator,
+    _info: dict[str, Any],
+    _entry: ConfigEntry | None,
+) -> StateType:
+    """Map Sys.GetInfo ble_state onto connected / disconnected."""
+    value = (coordinator.data or {}).get("sys_ble_state")
+    if value == 1:
+        return "connected"
+    if value == 0:
+        return "disconnected"
+    return None
+
+
+def _sys_info_sensor(
+    key: str,
+    data_key: str,
+    *,
+    enabled_default: bool = False,
+) -> MarstekSensorEntityDescription:
+    """Build a diagnostic Sys.GetInfo sensor."""
+    return MarstekSensorEntityDescription(
+        key=key,
+        translation_key=key,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=enabled_default,
+        suggested_display_precision=0,
+        value_fn=_sys_info_value(data_key),
+    )
+
+
+# Created only after the Rev 4.0 probe says Sys.GetInfo is supported.
+# Version and Bluetooth-connection sensors stay disabled: few users need
+# them, and the quality scale asks for rarely used diagnostics to start off.
+# Max charge power starts enabled. It is the charge limit in watts, it
+# changes rarely, and it explains a capped charge rate without a control.
+SYS_INFO_SENSORS: tuple[MarstekSensorEntityDescription, ...] = (
+    _sys_info_sensor("ems_app_version", "sys_ems_app_ver"),
+    _sys_info_sensor("bms_version", "sys_bms_ver"),
+    _sys_info_sensor("inverter_version", "sys_inv_ver"),
+    _sys_info_sensor("boot_version", "sys_boot_ver"),
+    MarstekSensorEntityDescription(
+        key="ble_connected",
+        translation_key="ble_connected",
+        device_class=SensorDeviceClass.ENUM,
+        options=["connected", "disconnected"],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=_ble_connected_value,
+    ),
+    MarstekSensorEntityDescription(
+        key="max_charge_power",
+        translation_key="max_charge_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=0,
+        value_fn=_sys_info_value("sys_max_charge_power"),
+    ),
+)
+
+
 API_STABILITY_SENSORS: tuple[MarstekSensorEntityDescription, ...] = (
     _overall_success_rate_sensor("api_success_rate_overall"),
     _api_success_rate_sensor(CMD_ES_MODE, "api_success_rate_es_get_mode"),

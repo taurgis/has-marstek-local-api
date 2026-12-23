@@ -133,6 +133,9 @@ class Rev40CapabilityCache:
     retry_backoff: float = RETRY_BACKOFF_INITIAL
     next_retry_at: float = 0.0
     setup_settled: bool = False
+    # Last successful Sys.GetInfo reply from the probe. Not persisted: a
+    # restored verdict reads the device again instead of reusing this.
+    sys_info_reply: dict[str, Any] | None = None
     _logged_unsupported: set[str] = field(default_factory=set)
 
     def verdict(self, method: str) -> MethodVerdict:
@@ -247,6 +250,7 @@ def _replace_cache(cache: Rev40CapabilityCache, fresh: Rev40CapabilityCache) -> 
     cache.retry_backoff = fresh.retry_backoff
     cache.next_retry_at = fresh.next_retry_at
     cache.setup_settled = settled
+    cache.sys_info_reply = fresh.sys_info_reply
     cache._logged_unsupported = set(fresh._logged_unsupported)
 
 
@@ -396,11 +400,13 @@ async def async_probe_rev40_capabilities(
             if limit is not None and sent >= limit:
                 break
             sent += 1
-            outcome = await _async_probe_one(udp_client, host, port, method)
+            outcome, response = await _async_probe_one(udp_client, host, port, method)
             if outcome in {"timeout", MethodVerdict.UNKNOWN}:
                 _schedule_retry(cache, time.monotonic())
                 break
             cache.methods[method] = MethodVerdict(outcome)
+            if method == CMD_SYS_GET_INFO and outcome == MethodVerdict.SUPPORTED:
+                cache.sys_info_reply = response if isinstance(response, dict) else None
             if outcome == MethodVerdict.UNSUPPORTED and cache.note_unsupported(method):
                 _LOGGER.debug(
                     "Device %s does not support %s; caching unsupported",
@@ -420,7 +426,7 @@ async def _async_probe_one(
     host: str,
     port: int,
     method: str,
-) -> str:
+) -> tuple[str, dict[str, Any] | None]:
     """Send one read probe and return a verdict value or ``timeout``."""
     try:
         message = _READ_BUILDERS[method]()
@@ -433,7 +439,7 @@ async def _async_probe_one(
         )
     except TimeoutError:
         _LOGGER.debug("Rev 4.0 probe %s to %s timed out; will retry", method, host)
-        return "timeout"
+        return "timeout", None
     except (OSError, ValueError) as err:
         _LOGGER.debug(
             "Rev 4.0 probe %s to %s failed (%s); will retry",
@@ -441,7 +447,7 @@ async def _async_probe_one(
             host,
             type(err).__name__,
         )
-        return "timeout"
+        return "timeout", None
     verdict = classify_probe_reply(response)
     if verdict is MethodVerdict.UNKNOWN:
         _LOGGER.debug(
@@ -449,7 +455,18 @@ async def _async_probe_one(
             method,
             host,
         )
-    return verdict.value
+    payload = response if isinstance(response, dict) else None
+    return verdict.value, payload
+
+
+async def _async_notify_sys_info(entry: ConfigEntry) -> None:
+    """Ask the coordinator to read Sys.GetInfo once the verdict is supported."""
+    runtime = getattr(entry, "runtime_data", None)
+    coordinator = getattr(runtime, "coordinator", None)
+    ready = getattr(coordinator, "async_sys_getinfo_ready", None)
+    if ready is None:
+        return
+    await ready()
 
 
 def profile_from_entry(entry: ConfigEntry) -> FirmwareProfile:
@@ -508,6 +525,7 @@ async def async_run_setup_probe(
         await async_probe_rev40_capabilities(udp_client, entry, profile, cache)
         await remember_rev40_cache(hass, entry.entry_id, cache, restore_on_setup=False)
     finally:
+        await _async_notify_sys_info(entry)
         cache.setup_settled = True
 
 
@@ -529,3 +547,4 @@ async def async_retry_one_rev40_probe(
         limit=1,
     )
     await remember_rev40_cache(hass, entry.entry_id, cache, restore_on_setup=False)
+    await _async_notify_sys_info(entry)

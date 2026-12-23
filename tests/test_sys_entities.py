@@ -68,7 +68,14 @@ def _sys_client() -> MagicMock:
             "battery_status": "discharging",
         }
     )
-    client.send_request = AsyncMock(return_value={"result": {"set_result": True}})
+
+    async def send_request(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method in {"Sys.GetInfo", "Energy.GetData", "Err.Get", "Time.Get"}:
+            return {"id": 1, "error": {"code": -32601, "message": "Method not found"}}
+        return {"result": {"set_result": True}}
+
+    client.send_request = AsyncMock(side_effect=send_request)
     return client
 
 
@@ -545,7 +552,14 @@ async def test_sys_write_changes_state_only_after_ack(hass: HomeAssistant) -> No
     """Optimistic state updates only after result.set_result is true."""
     entry = _config_entry()
     client = _sys_client()
-    client.send_request = AsyncMock(return_value={"result": {"set_result": False}})
+
+    async def reject_write(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method in {"Sys.GetInfo", "Energy.GetData", "Err.Get", "Time.Get"}:
+            return {"id": 1, "error": {"code": -32601, "message": "Method not found"}}
+        return {"result": {"set_result": False}}
+
+    client.send_request = AsyncMock(side_effect=reject_write)
     with patch_marstek_integration(client=client):
         entry.add_to_hass(hass)
         await hass.config_entries.async_setup(entry.entry_id)
@@ -589,6 +603,7 @@ async def test_sys_write_device_failures_keep_prior_state(
         await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "panel_led")
         assert entity_id is not None
+        client.send_request.side_effect = None
         client.send_request.return_value = {"result": {"set_result": True}}
         await hass.services.async_call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
         assert hass.states.get(entity_id).state == STATE_ON
@@ -645,7 +660,7 @@ async def test_sys_write_timeout_keeps_prior_state_and_resumes(
 
         assert err.value.translation_key == "sys_write_timeout"
         assert float(hass.states.get(entity_id).state) == DOD_DEFAULT_VALUE
-        assert order == ["pause", "send", "send", "send", "resume"]
+        assert order == ["pause", "pause", "send", "send", "send", "resume", "resume"]
 
 
 async def test_sys_write_retries_a_timeout_once_more(hass: HomeAssistant) -> None:
@@ -742,6 +757,7 @@ async def test_sys_write_non_dict_response_is_rejected(
         await finish_rev40_probe(entry)
         entity_id = _entity_id(hass, "switch", "bluetooth_advertising")
         assert entity_id is not None
+        client.send_request.side_effect = None
         client.send_request.return_value = "not-json-rpc"
 
         with pytest.raises(HomeAssistantError) as err:
@@ -793,7 +809,7 @@ async def test_sys_write_pauses_before_send_and_resumes(
 
         await hass.services.async_call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
 
-        assert order == ["pause", "send", "resume"]
+        assert order == ["pause", "pause", "send", "resume", "resume"]
         payload = json.loads(
             [call.args[0] for call in client.send_request.call_args_list if call.args][-1]
         )

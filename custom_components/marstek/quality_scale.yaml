@@ -117,10 +117,12 @@ rules:
   entity-disabled-by-default:
     status: done
     comment: >
-      Diagnostic sensors (device info, WiFi RSSI, CT connection) disabled by
-      default. Battery detail entities (temperature, remaining/rated capacity,
-      charge/discharge permission) also disabled by default because their
-      Bat.GetStatus source call is suspected to reset devices (issue #14);
+      Diagnostic sensors (device info, WiFi RSSI, CT connection, Sys.GetInfo
+      versions and Bluetooth connection) disabled by default. Max charge
+      power stays enabled: it is a slowly changing watt limit that explains
+      a capped charge. Battery detail entities (temperature, remaining/rated
+      capacity, charge/discharge permission) also disabled by default because
+      their Bat.GetStatus source call is suspected to reset devices (issue #14);
       the coordinator skips the call while all of them are disabled.
   entity-translations:
     status: done

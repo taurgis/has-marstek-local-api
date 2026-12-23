@@ -383,6 +383,28 @@
       },
       "api_success_rate_es_set_mode": {
         "name": "Taux de réussite de l’API (ES.SetMode)"
+      },
+      "ems_app_version": {
+        "name": "Version de l’application EMS"
+      },
+      "bms_version": {
+        "name": "Version BMS"
+      },
+      "inverter_version": {
+        "name": "Version de l’onduleur"
+      },
+      "boot_version": {
+        "name": "Version de démarrage"
+      },
+      "ble_connected": {
+        "name": "État de la connexion Bluetooth",
+        "state": {
+          "connected": "Connecté",
+          "disconnected": "Non connecté"
+        }
+      },
+      "max_charge_power": {
+        "name": "Puissance de charge maximale"
       }
     },
     "select": {

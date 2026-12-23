@@ -136,6 +136,21 @@ These help when you troubleshoot: Wi-Fi signal and network details, battery temp
 
 The percentage is what history keeps. The attempt, timeout, and latency counters shown on the sensor change on every poll, so they are left out of the recorder.
 
+### Sys.GetInfo sensors
+
+These appear only when the battery answers `Sys.GetInfo`. The integration reads that method every 10 minutes, and once more right after a depth-of-discharge, LED, or Bluetooth write. A failed read keeps the last values and does not make the other entities unavailable. `Set.Ver` and `Set.MaxChargePower` stay without a control in this release.
+
+| Entity name | Key | Unit | Category | Default |
+|---|---|---|---|---|
+| EMS app version | `ems_app_version` | — | Diagnostic | Disabled |
+| BMS version | `bms_version` | — | Diagnostic | Disabled |
+| Inverter version | `inverter_version` | — | Diagnostic | Disabled |
+| Boot version | `boot_version` | — | Diagnostic | Disabled |
+| BLE connected state | `ble_connected` | — | Diagnostic | Disabled |
+| Max charge power | `max_charge_power` | W | Diagnostic | Enabled |
+
+**Max charge power** starts enabled. It is the charge limit in watts, it changes rarely, and it tells you why charging is capped. The version sensors and the Bluetooth connection stay disabled by default, like the other rarely used diagnostics. When the EMS application version is known, the device page software version shows the discovery firmware number and that EMS version. The hardware version shows the boot version, because `Sys.GetInfo` reports no separate hardware revision.
+
 ## Battery low and charging
 
 These two sensors are what Home Assistant's [battery automations](https://www.home-assistant.io/integrations/battery/) look for. **Battery level** (`battery_soc`, device class `battery`, unit %) is the target for **Battery level**, **Battery level changed**, and **Battery level crossed threshold**. There is one device per config entry, so there is no separate aggregate sensor.
@@ -186,13 +201,13 @@ This control, and the two switches below, only appear on supported firmware. Ven
 
 | Entity name | Key | Unit | Range | Category | Default |
 |---|---|---|---|---|---|
-| Depth of discharge | `depth_of_discharge` | % | 30–88, step 1 | Config | Enabled (if supported). Shows 88 until a value this Home Assistant has written is restored. |
+| Depth of discharge | `depth_of_discharge` | % | 30–88, step 1 | Config | Enabled (if supported). On firmware without `Sys.GetInfo`, shows 88 until a value this Home Assistant has written is restored. |
 
-The battery can't report its current depth of discharge back to Home Assistant. 88 is the firmware default, shown only before this Home Assistant has a saved write. After a write the battery accepts, a reload or a restart restores that value (`RestoreNumber`). A change made in the Marstek app or with another tool is not visible here. The control is marked assumed, because the number was not read from the battery.
+On firmware that answers `Sys.GetInfo` (Open API Rev 4.0, firmware 152 and the capability probe), the number shows the depth of discharge the battery reports, and it is no longer marked assumed. A change made in the Marstek app shows up on the next read, at most 10 minutes later, and right after a write from Home Assistant. On older firmware the battery still cannot report the value. 88 is the firmware default, shown only before this Home Assistant has a saved write. After a write the battery accepts, a reload or a restart restores that value (`RestoreNumber`). That control stays marked assumed.
 
 ## Switch (configuration)
 
-Same firmware and model availability as depth of discharge. The battery can't report these settings back. Until you set a switch once, it shows `unknown` with an assumed state. Inventing on or off would hide that the battery was never asked. After a write the battery accepts, a reload or a restart restores that on or off state (`RestoreEntity`).
+Same firmware and model availability as depth of discharge. On firmware that answers `Sys.GetInfo`, each switch shows the state the battery reports. On older firmware the battery cannot report these settings back. Until you set a switch once, it shows `unknown` with an assumed state. Inventing on or off would hide that the battery was never asked. After a write the battery accepts, a reload or a restart restores that on or off state (`RestoreEntity`).
 
 | Entity name | Key | Category | Notes |
 |---|---|---|---|

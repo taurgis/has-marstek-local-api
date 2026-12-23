@@ -94,6 +94,7 @@ class MarstekSysNumber(MarstekSysEntity, RestoreNumber):
     """Optimistic number entity for a write-only SYS setting."""
 
     _attr_suggested_display_precision = 0
+    _sys_info_key = "sys_dod"
     entity_description: MarstekNumberEntityDescription
 
     def __init__(
@@ -110,7 +111,10 @@ class MarstekSysNumber(MarstekSysEntity, RestoreNumber):
 
     @property
     def native_value(self) -> float | None:
-        """Return the assumed depth-of-discharge percentage."""
+        """Return the read-back depth of discharge, or the last written value."""
+        read_back = self.coordinator.data.get("sys_dod") if self.coordinator.data else None
+        if isinstance(read_back, int) and not isinstance(read_back, bool):
+            return float(read_back)
         return self._attr_native_value
 
     async def async_added_to_hass(self) -> None:
