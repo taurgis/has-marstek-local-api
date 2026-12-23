@@ -178,7 +178,7 @@ These appear only when the battery answers `Err.Get`. The integration reads that
 | MPPT error code | `err_mppt` | Diagnostic | Disabled |
 | Active error count | `err_active_count` | Diagnostic | Disabled |
 
-The raw code sensors and the count start disabled. They are diagnostic detail, and the document gives no readable meaning for a code. **Fault** starts enabled, because an active fault is the signal an automation needs. **Fault** has no entity category, so it stays on the device page with Battery low. A diagnostic category would hide it with the rarely used readings.
+The raw code sensors and the count start disabled. They are diagnostic detail, and the document gives no readable meaning for a code. **Fault** starts enabled, because an active fault is the signal an automation needs. **Fault** has no entity category, so it stays on the device page with Battery low. A diagnostic category would hide it with the rarely used readings. After 3 failed `Err.Get` reads while the battery still answers the other polls, these sensors and **Fault** become unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensors update again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes these entities unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict. A reply whose present fields are all unreadable leaves the last stored codes and **Fault** unchanged.
 
 ### Time.Get sensor
 
@@ -188,7 +188,7 @@ This appears only when the battery answers `Time.Get`. The integration reads tha
 |---|---|---|---|---|
 | Clock offset | `clock_offset` | s | Diagnostic | Enabled |
 
-**Clock offset** starts enabled. A drifting clock is useful on the device page, and the read is not on the fast poll. After 3 failed `Time.Get` reads while the battery still answers the other polls, the sensor becomes unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensor updates again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes the sensor unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict. After 3 failed `Err.Get` reads while the battery still answers the other polls, these sensors and **Fault** become unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensors update again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes these entities unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict.
+**Clock offset** starts enabled. A drifting clock is useful on the device page, and the read is not on the fast poll. After 3 failed `Time.Get` reads while the battery still answers the other polls, the sensor becomes unknown. The integration keeps retrying with the capability-probe backoff, capped at 1 hour, and the sensor updates again after the next successful read. A later `Method not found`, `424`, or `425` marks the read unsupported, stops polling it, and makes the sensor unavailable. A timeout or `-32602` waits for that backoff and does not store a final verdict.
 
 ## Battery low and charging
 
@@ -263,6 +263,14 @@ Same firmware and model availability as depth of discharge. On firmware that ans
 | Sync clock | `sync_clock` | Config | Enabled |
 
 When **Sync clock at setup** is on, the integration also sets the clock once when it starts or reloads. A failure is only logged. The write is not retried in a loop.
+
+**Restart EMS** appears only when the battery answers `Sys.GetInfo` and `Sys.Reboot` is allowed. Venus E mini keeps `Sys.Reboot` off. Pressing the button sends `Sys.Reboot` with the EMS target (`type` 1) once. The inverter and battery reboots (`type` 2 and 3) are not offered. The battery then drops off while it restarts. Polls that fail in that window keep the last readings, and the entities stay available. When the battery answers again, the integration probes any Rev 4.0 read that is still unknown and reads the supported values again. A failed command raises an error. The reboot itself is not retried.
+
+| Entity name | Key | Category | Default |
+|---|---|---|---|
+| Restart EMS | `restart_ems` | Config | Enabled |
+
+**Restart EMS** starts enabled. It is the only way to restart the EMS from Home Assistant, it sits under Configuration, and a press is an explicit action. Disable it if a mistaken press would be costly.
 
 The integration deliberately offers no control for a factory reset or for changing the firmware version (`Reset.Factory` and `Set.Ver` in the Open API).
 

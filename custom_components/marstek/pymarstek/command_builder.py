@@ -23,6 +23,7 @@ from .const import (
     CMD_LED_CTRL,
     CMD_PV_GET_STATUS,
     CMD_SYS_GET_INFO,
+    CMD_SYS_REBOOT,
     CMD_TIME_GET,
     CMD_TIME_SET,
     CMD_WIFI_STATUS,
@@ -237,6 +238,11 @@ def get_time(device_id: int = 0) -> str:
 def set_time(params: dict[str, int]) -> str:
     """Create a Time.Set command from year, month, day, hour, minute, second."""
     return build_command(CMD_TIME_SET, dict(params))
+
+
+def reboot_ems(device_id: int = 0) -> str:
+    """Create a Sys.Reboot command for the EMS target only."""
+    return build_command(CMD_SYS_REBOOT, {"id": device_id, "type": 1})
 
 
 def get_em_status(device_id: int = 0) -> str:

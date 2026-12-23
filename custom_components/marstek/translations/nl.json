@@ -505,6 +505,9 @@
     "button": {
       "sync_clock": {
         "name": "Klok synchroniseren"
+      },
+      "restart_ems": {
+        "name": "EMS herstarten"
       }
     }
   },
@@ -675,6 +678,9 @@
     },
     "clock_sync_failed": {
       "message": "Kon de batterijklok niet instellen"
+    },
+    "ems_reboot_failed": {
+      "message": "Kon de EMS niet herstarten"
     },
     "unsupported_device": {
       "message": "Ondersteuning voor Venus E 2.0 is experimenteel. Bevestig het apparaat om het toe te voegen."

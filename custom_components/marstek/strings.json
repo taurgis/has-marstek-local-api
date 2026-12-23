@@ -505,6 +505,9 @@
     "button": {
       "sync_clock": {
         "name": "Sync clock"
+      },
+      "restart_ems": {
+        "name": "Restart EMS"
       }
     }
   },
@@ -675,6 +678,9 @@
     },
     "clock_sync_failed": {
       "message": "Could not set the battery clock"
+    },
+    "ems_reboot_failed": {
+      "message": "Could not restart the EMS"
     },
     "unsupported_device": {
       "message": "Venus E 2.0 support is experimental. Confirm the device to add it."

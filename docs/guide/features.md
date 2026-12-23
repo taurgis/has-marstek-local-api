@@ -30,6 +30,7 @@ Names that start with `marstek.` are actions you can call from an automation or 
 | Switch to UPS (backup) mode | **Operating mode** select: **UPS** | Venus A, D, and E 3.0 on firmware 150 or newer. Venus E mini on firmware 301. |
 | Limit how deep the battery discharges | **Depth of discharge** number | Venus A, D, and E 3.0 on firmware 150 or newer. Venus E mini. |
 | Turn off the panel LED or Bluetooth | **Panel LED** / **Bluetooth advertising** switches | Venus A, D, and E 3.0 on firmware 150 or newer. Venus E mini. |
+| Restart the EMS | **Restart EMS** button | Firmware that answers `Sys.GetInfo`. Sends the EMS reboot only. |
 | Refresh readings right now | `marstek.request_data_sync` | Handy in an automation after a change. |
 
 Copy-paste examples are in [Automations and services](../services.md).

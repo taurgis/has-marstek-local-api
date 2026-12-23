@@ -31,7 +31,11 @@ from custom_components.marstek.helpers.sensor_descriptions import CLOCK_OFFSET_S
 from custom_components.marstek.pymarstek.command_builder import set_time
 from custom_components.marstek.pymarstek.const import CMD_TIME_GET, CMD_TIME_SET
 from custom_components.marstek.pymarstek.rev40 import TimeGet
-from custom_components.marstek.pymarstek.validators import ValidationError, validate_time_set
+from custom_components.marstek.pymarstek.validators import (
+    ValidationError,
+    validate_command,
+    validate_time_set,
+)
 from tests.conftest import create_mock_client, finish_rev40_probe, patch_marstek_integration
 
 BLE_MAC = "AA:BB:CC:DD:EE:FF"
@@ -168,6 +172,30 @@ def test_clock_offset_and_time_set_payload() -> None:
     assert CLOCK_OFFSET_SENSOR.entity_registry_enabled_default is True
     assert SYNC_CLOCK_BUTTON.entity_category == "config"
     assert apply_device_time({}, TimeGet(year=2026, month=2, day=30)) is False
+    validate_command(
+        {
+            "id": 1,
+            "method": CMD_TIME_SET,
+            "params": {**params, "id": 0},
+        }
+    )
+
+
+@pytest.mark.asyncio
+async def test_clock_offset_normalizes_explicit_now(hass: HomeAssistant) -> None:
+    """An explicit now is converted to Home Assistant local time."""
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    utc_now = datetime(2026, 11, 13, 16, 10, 17, tzinfo=dt_util.UTC)
+    local_now = dt_util.as_local(utc_now)
+    info = TimeGet(
+        year=local_now.year,
+        month=local_now.month,
+        day=local_now.day,
+        hour=local_now.hour,
+        minute=local_now.minute,
+        second=local_now.second + 10,
+    )
+    assert clock_offset_seconds(info, now=utc_now) == 10
 
 
 @pytest.mark.asyncio

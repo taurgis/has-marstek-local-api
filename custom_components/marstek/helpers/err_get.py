@@ -67,23 +67,25 @@ def apply_err_get(data: dict[str, Any], response: Any) -> bool:
 
     A field the reply omits keeps its previous value. A field that is
     present but unreadable becomes unknown and is left out of the active
-    count, so an old fault cannot keep Fault on. Return False when no
-    field was readable.
+    count, so an old fault cannot keep Fault on. Return False, and leave
+    the stored values alone, when every present field is unreadable.
     """
     fields = result_fields(response)
-    updated = False
+    pending: list[tuple[str, str | None]] = []
+    readable = False
     for field, key in _FIELD_TO_KEY:
         if field not in fields:
             continue
         codes = parse_error_codes(fields.get(field))
         if codes is None:
-            data[key] = None
-            updated = True
+            pending.append((key, None))
             continue
-        data[key] = format_error_codes(codes)
-        updated = True
-    if not updated:
+        pending.append((key, format_error_codes(codes)))
+        readable = True
+    if not readable:
         return False
+    for key, value in pending:
+        data[key] = value
     active = 0
     for key in ERR_CODE_KEYS:
         active += _active_codes(data.get(key))
