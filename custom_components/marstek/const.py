@@ -208,6 +208,10 @@ DEFAULT_POLL_INTERVAL_SLOW: Final = 300  # WiFi and battery details - rarely cha
 # Ten minutes keeps the extra UDP off the fast poll, including on HMG-50
 # firmware that answers the read.
 SYS_INFO_POLL_INTERVAL: Final = 600
+# Energy.GetData counters move slowly. Five minutes is enough for the
+# Energy dashboard and keeps the extra UDP off the fast poll.
+ENERGY_DATA_POLL_INTERVAL: Final = 300
+ENERGY_LIFETIME_STALE_SECONDS: Final = 24 * 60 * 60
 DEFAULT_PARALLEL_API_REQUESTS: Final = False
 DEFAULT_REQUEST_DELAY: Final = 5.0  # Delay between API requests during polling
 DEFAULT_REQUEST_TIMEOUT: Final = 10.0  # Timeout for each API request

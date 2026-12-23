@@ -1,0 +1,220 @@
+# serializer version: 1
+# name: test_old_firmware_registry_has_no_energy_sensors
+  list([
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_bat_getstatus',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_bat_get_status',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_em_getstatus',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_em_get_status',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_es_getmode',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_es_get_mode',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_es_getstatus',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_es_get_status',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_es_setmode',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_es_set_mode',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_overall',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_overall',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_pv_getstatus',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_pv_get_status',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_api_success_rate_wifi_getstatus',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_api_success_rate_wifi_get_status',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_battery_remaining_capacity',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_bat_capacity',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'binary_sensor.venus_e_3_0_charge_permission',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_bat_charg_flag',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'binary_sensor.venus_e_3_0_discharge_permission',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_bat_dischrg_flag',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_battery_rated_capacity',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_bat_rated_capacity',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_battery_temperature',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_bat_temp',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'binary_sensor.venus_e_3_0_charging',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_battery_charging',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'binary_sensor.venus_e_3_0_battery_low',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_battery_low',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_battery_power',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_battery_power',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_battery_level',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_battery_soc',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_battery_status',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_battery_status',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_usable_capacity',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_battery_usable_capacity',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_ble_mac',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_ble_mac',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'switch.venus_e_3_0_bluetooth_advertising',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_bluetooth_advertising',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'number.venus_e_3_0_depth_of_discharge',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_depth_of_discharge',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_device_ip',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_device_ip',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_device_mode',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_device_mode',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_restarts',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_device_restarts',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_device_version',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_device_version',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_phase_a_power',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_em_a_power',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_phase_b_power',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_em_b_power',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_phase_c_power',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_em_c_power',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_total_power',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_em_total_power',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_mac_address',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_mac',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'select.venus_e_3_0_operating_mode',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_operating_mode',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'switch.venus_e_3_0_panel_led',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_panel_led',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_total_grid_input_energy',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_total_grid_input_energy',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_total_grid_output_energy',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_total_grid_output_energy',
+    }),
+    dict({
+      'disabled_by': None,
+      'entity_id': 'sensor.venus_e_3_0_total_load_energy',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_total_load_energy',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wi_fi_mac',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_mac',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wi_fi_name',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_name',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wifi_signal_strength',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_rssi',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wi_fi_dns',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_sta_dns',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wi_fi_gateway',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_sta_gate',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wi_fi_ip_address',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_sta_ip',
+    }),
+    dict({
+      'disabled_by': 'integration',
+      'entity_id': 'sensor.venus_e_3_0_wi_fi_subnet_mask',
+      'unique_id': 'aa:bb:cc:dd:ee:ff_wifi_sta_mask',
+    }),
+  ])
+# ---

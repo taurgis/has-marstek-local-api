@@ -405,6 +405,24 @@
       },
       "max_charge_power": {
         "name": "Puissance de charge maximale"
+      },
+      "energy_total_charge": {
+        "name": "Énergie de charge totale"
+      },
+      "energy_total_discharge": {
+        "name": "Énergie de décharge totale"
+      },
+      "energy_day_charge": {
+        "name": "Énergie de charge quotidienne"
+      },
+      "energy_day_discharge": {
+        "name": "Énergie de décharge quotidienne"
+      },
+      "energy_mon_charge": {
+        "name": "Énergie de charge mensuelle"
+      },
+      "energy_mon_discharge": {
+        "name": "Énergie de décharge mensuelle"
       }
     },
     "select": {

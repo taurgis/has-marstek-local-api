@@ -405,6 +405,24 @@
       },
       "max_charge_power": {
         "name": "Maximaal laadvermogen"
+      },
+      "energy_total_charge": {
+        "name": "Totale laadenergie"
+      },
+      "energy_total_discharge": {
+        "name": "Totale ontlaadenergie"
+      },
+      "energy_day_charge": {
+        "name": "Dagelijkse laadenergie"
+      },
+      "energy_day_discharge": {
+        "name": "Dagelijkse ontlaadenergie"
+      },
+      "energy_mon_charge": {
+        "name": "Maandelijkse laadenergie"
+      },
+      "energy_mon_discharge": {
+        "name": "Maandelijkse ontlaadenergie"
       }
     },
     "select": {

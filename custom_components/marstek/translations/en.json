@@ -405,6 +405,24 @@
       },
       "max_charge_power": {
         "name": "Max charge power"
+      },
+      "energy_total_charge": {
+        "name": "Total charge energy"
+      },
+      "energy_total_discharge": {
+        "name": "Total discharge energy"
+      },
+      "energy_day_charge": {
+        "name": "Daily charge energy"
+      },
+      "energy_day_discharge": {
+        "name": "Daily discharge energy"
+      },
+      "energy_mon_charge": {
+        "name": "Monthly charge energy"
+      },
+      "energy_mon_discharge": {
+        "name": "Monthly discharge energy"
       }
     },
     "select": {

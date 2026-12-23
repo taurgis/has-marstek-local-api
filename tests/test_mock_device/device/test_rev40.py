@@ -97,6 +97,33 @@ def test_firmware_152_sys_get_info_follows_dod_led_and_ble_writes() -> None:
     assert info.ble_adv_en == 1
 
 
+def test_firmware_152_energy_day_counter_resets_on_the_next_day() -> None:
+    """Day charge follows the mock clock and resets when the date changes."""
+    device = _device(152)
+    device._static_totals["total_grid_input_energy"] = 1000.0
+    first = parse_energy_get_data(device.build_response(1, "Energy.GetData", {"id": 0}))
+    device._static_totals["total_grid_input_energy"] = 1500.0
+    grown = parse_energy_get_data(device.build_response(2, "Energy.GetData", {"id": 0}))
+    assert first.total_charge == 100
+    assert grown.total_charge == 150
+    assert grown.day_charge == 50
+
+    device.rev40.set_clock(
+        {
+            "year": device.rev40.now().year + 1,
+            "month": 1,
+            "day": 2,
+            "hour": 0,
+            "minute": 0,
+            "second": 0,
+        }
+    )
+    rolled = parse_energy_get_data(device.build_response(3, "Energy.GetData", {"id": 0}))
+    assert rolled.total_charge == 150
+    assert rolled.day_charge == 0
+    assert rolled.mon_charge == 0
+
+
 def test_silent_firmware_drops_unknown_rev40_methods() -> None:
     """A mock that drops unknown methods stays silent on Rev 4.0 reads."""
     device = MockMarstekDevice(

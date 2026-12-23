@@ -36,6 +36,8 @@ from .const import (
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_UDP_PORT,
     DOMAIN,
+    ENERGY_DATA_POLL_INTERVAL,
+    ENERGY_LIFETIME_STALE_SECONDS,
     INITIAL_SETUP_REQUEST_DELAY,
     SYS_INFO_POLL_INTERVAL,
     WIFI_STATUS_KEYS,
@@ -44,6 +46,15 @@ from .firmware_profile import FirmwareProfile, resolve_firmware_profile
 from .helpers.boot_pulse import async_track_boot_pulses, plug_power_entity
 from .helpers.capacity_store import CapacityEstimateStore
 from .helpers.coordinator_helpers import raise_if_invalid_status
+from .helpers.energy_data import (
+    apply_energy_data,
+    async_fetch_energy_data,
+    carry_energy_data,
+    clear_lifetime_energy,
+    clear_period_energy,
+    energy_data_readable,
+    energy_getdata_supported,
+)
 from .helpers.plug_round_trip import (
     PLUG_STORE_KEY,
     PlugRoundTrip,
@@ -60,8 +71,13 @@ from .helpers.restart_detector import (
     restart_attributes,
 )
 from .helpers.rev40_capabilities import (
+    NO_REPLY_AFTER,
+    RETRY_BACKOFF_INITIAL,
+    RETRY_BACKOFF_MAX,
+    MethodVerdict,
     Rev40CapabilityCache,
     async_retry_one_rev40_probe,
+    remember_rev40_cache,
 )
 from .helpers.sys_info import (
     apply_sys_info,
@@ -72,7 +88,8 @@ from .helpers.sys_info import (
     sys_info_has_readback,
 )
 from .pymarstek import MarstekUDPClient
-from .pymarstek.rev40 import parse_sys_get_info, sys_info_readable
+from .pymarstek.const import CMD_ENERGY_GET_DATA
+from .pymarstek.rev40 import parse_energy_get_data, parse_sys_get_info, sys_info_readable
 from .scanner import MarstekScanner
 
 _LOGGER = logging.getLogger(__name__)
@@ -117,6 +134,12 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_bat_fetch: float | None = None  # Slow interval (battery details)
         self._last_sys_info_fetch: float | None = None
         self._sys_info_listeners: list[CALLBACK_TYPE] = []
+        self._last_energy_fetch: float | None = None
+        self._energy_listeners: list[CALLBACK_TYPE] = []
+        self._energy_failures = 0
+        self._energy_backoff = RETRY_BACKOFF_INITIAL
+        self._energy_next_at = 0.0
+        self._last_energy_success_at: float | None = None
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -431,20 +454,23 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Use library method to get device status
             # Pass flags to control which data types to fetch
             # Device requires delay between requests for stability (configurable)
-            device_status = carry_sys_info(
+            device_status = carry_energy_data(
                 self.data,
-                await self.udp_client.get_device_status(
-                    current_ip,
-                    port=current_port,
-                    timeout=request_timeout,
-                    include_pv=include_pv,
-                    include_wifi=include_wifi,
-                    include_em=self.profile.supports_em_status,
-                    include_bat=include_bat,
-                    parallel_requests=parallel_requests,
-                    delay_between_requests=request_delay,
-                    previous_status=self.data,  # Preserve values on partial failures
-                    profile=self.profile,
+                carry_sys_info(
+                    self.data,
+                    await self.udp_client.get_device_status(
+                        current_ip,
+                        port=current_port,
+                        timeout=request_timeout,
+                        include_pv=include_pv,
+                        include_wifi=include_wifi,
+                        include_em=self.profile.supports_em_status,
+                        include_bat=include_bat,
+                        parallel_requests=parallel_requests,
+                        delay_between_requests=request_delay,
+                        previous_status=self.data,  # Preserve values on partial failures
+                        profile=self.profile,
+                    ),
                 ),
             )
 
@@ -459,6 +485,8 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Check if we actually got valid data
             raise_if_invalid_status(current_ip, device_status, _LOGGER)
             await self._async_poll_sys_info(device_status, current_ip, current_port)
+            await self._async_poll_energy_data(device_status, current_ip, current_port)
+            self._expire_stale_lifetime(device_status)
             _LOGGER.debug(
                 "Device %s poll done: SOC %s%%, Power %sW, Mode %s, Status %s "
                 "(pv=%s, wifi=%s, bat=%s)",
@@ -714,6 +742,119 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         apply_sys_info(data, info)
         async_update_device_versions(self.hass, self._entry, info)
         return True
+
+    @callback
+    def async_add_energy_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        """Call *listener* when Energy.GetData becomes supported."""
+        self._energy_listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._energy_listeners:
+                self._energy_listeners.remove(listener)
+
+        return _remove
+
+    async def async_energy_getdata_ready(self) -> None:
+        """Fetch Energy.GetData once the probe says the read is supported."""
+        if not energy_getdata_supported(self.rev40):
+            return
+        for listener in list(self._energy_listeners):
+            listener()
+        reply = self.rev40.energy_reply
+        self.rev40.energy_reply = None
+        if isinstance(reply, dict):
+            info = parse_energy_get_data(reply)
+            if energy_data_readable(info):
+                data = dict(self.data or {})
+                apply_energy_data(data, info)
+                self._last_energy_fetch = time.monotonic()
+                self._last_energy_success_at = time.time()
+                self.async_set_updated_data(data)
+                return
+        await self.async_refresh_energy_data(force=True)
+
+    async def async_refresh_energy_data(self, *, force: bool = False) -> None:
+        """Read Energy.GetData and publish it. Failures leave other data alone."""
+        if not self._energy_read_due(time.monotonic(), force=force):
+            return
+        data = dict(self.data or {})
+        async with polling_paused(self.udp_client, self.device_ip):
+            stored = await self._async_store_energy_data(data, self.device_ip, self.device_port)
+        if stored:
+            self.async_set_updated_data(data)
+
+    async def _async_poll_energy_data(
+        self, device_status: dict[str, Any], host: str, port: int
+    ) -> None:
+        """Include Energy.GetData in this poll when the 5 minute interval elapsed."""
+        if not self._energy_read_due(time.monotonic(), force=False):
+            return
+        await self._async_store_energy_data(device_status, host, port)
+
+    def _energy_read_due(self, now: float, *, force: bool) -> bool:
+        """Return True when a supported Energy.GetData read may be sent."""
+        if not energy_getdata_supported(self.rev40):
+            return False
+        if force:
+            return True
+        if self._energy_failures:
+            return now >= self._energy_next_at
+        return self._interval_elapsed(
+            self._last_energy_fetch, now, float(ENERGY_DATA_POLL_INTERVAL)
+        )
+
+    async def _async_store_energy_data(self, data: dict[str, Any], host: str, port: int) -> bool:
+        """Fetch Energy.GetData into *data*. Return True when *data* changed."""
+        self._last_energy_fetch = time.monotonic()
+        info, outcome = await async_fetch_energy_data(
+            self.udp_client,
+            host,
+            port,
+            self._get_request_timeout(),
+        )
+        if outcome == "unsupported":
+            await self._async_mark_energy_unsupported()
+            return True
+        if outcome != "ok" or info is None:
+            failed = self._note_energy_failure(data)
+            return self._expire_stale_lifetime(data) or failed
+        self._energy_failures = 0
+        self._energy_backoff = RETRY_BACKOFF_INITIAL
+        self._energy_next_at = 0.0
+        self._last_energy_success_at = time.time()
+        apply_energy_data(data, info)
+        return True
+
+    def _note_energy_failure(self, data: dict[str, Any]) -> bool:
+        """Back off after a transient Energy.GetData error. Return True if data changed."""
+        self._energy_failures += 1
+        if self._energy_failures > 1:
+            self._energy_backoff = min(self._energy_backoff * 2, RETRY_BACKOFF_MAX)
+        self._energy_next_at = time.monotonic() + self._energy_backoff
+        if self._energy_failures < NO_REPLY_AFTER:
+            return False
+        clear_period_energy(data)
+        return True
+
+    def _expire_stale_lifetime(self, data: dict[str, Any]) -> bool:
+        """Clear lifetime totals after 24 hours without a successful read."""
+        last_success = self._last_energy_success_at
+        if last_success is None:
+            return False
+        if time.time() - last_success < ENERGY_LIFETIME_STALE_SECONDS:
+            return False
+        return clear_lifetime_energy(data)
+
+    async def _async_mark_energy_unsupported(self) -> None:
+        """Store an unsupported Energy.GetData verdict and stop polling that read."""
+        self.rev40.methods[CMD_ENERGY_GET_DATA] = MethodVerdict.UNSUPPORTED
+        self.rev40.note_unsupported(CMD_ENERGY_GET_DATA)
+        await remember_rev40_cache(
+            self.hass,
+            self._entry.entry_id,
+            self.rev40,
+            restore_on_setup=False,
+        )
 
     def _schedule_rev40_retry(self) -> None:
         """Retry one timed-out Rev 4.0 read after the poll, when backoff allows."""
