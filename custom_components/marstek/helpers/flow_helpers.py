@@ -239,8 +239,14 @@ def async_apply_entry_update(
       went missing, where the listener was never registered. Without this the
       corrected host would sit unused until Home Assistant's own setup-retry
       backoff came round, which grows to ten minutes.
+
+    The loaded check uses the state from before the write. Home Assistant
+    starts the update listener immediately, and that reload can already have
+    moved the entry out of ``LOADED`` by the time ``async_update_entry``
+    returns. Reading the state afterwards would schedule a second reload.
     """
+    was_loaded = entry.state is config_entries.ConfigEntryState.LOADED
     changed = hass.config_entries.async_update_entry(entry, data=dict(data))
-    if changed and entry.state is config_entries.ConfigEntryState.LOADED:
+    if changed and was_loaded:
         return
     hass.config_entries.async_schedule_reload(entry.entry_id)

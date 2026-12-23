@@ -88,6 +88,23 @@
       'request_timeout': 10.0,
       'udp_rate_limit_bypassed': False,
     }),
+    'rev40_capabilities': dict({
+      'firmware_version': 1,
+      'methods': dict({
+        'Energy.GetData': 'unknown',
+        'Err.Get': 'unknown',
+        'Sys.GetInfo': 'unknown',
+        'Time.Get': 'unknown',
+      }),
+      'probed': False,
+      'skip_reason': None,
+      'writes': dict({
+        'Set.MaxChargePower': False,
+        'Set.Ver': False,
+        'Sys.Reboot': False,
+        'Time.Set': False,
+      }),
+    }),
     'scanner': dict({
       'initialized': False,
     }),

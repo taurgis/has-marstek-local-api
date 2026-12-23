@@ -23,6 +23,7 @@ from custom_components.marstek.const import (
 from custom_components.marstek.firmware_profile import resolve_firmware_profile
 from custom_components.marstek.helpers.select_descriptions import SELECT_ENTITIES
 from custom_components.marstek.select import MarstekOperatingModeSelect
+from tests.conftest import finish_rev40_probe
 
 
 def _mock_client(status=None, setup_error=None):
@@ -177,17 +178,23 @@ async def test_select_mode_command_failure_retries(hass: HomeAssistant, mock_con
 
     client = _mock_client(status=status)
     # Setup succeeds (first call), then 2 failures + 1 success for retries
-    client.send_request = AsyncMock(
-        side_effect=[
-            TimeoutError("timeout"),  # First attempt fails
-            TimeoutError("timeout"),  # Second attempt fails
-            {"result": {}},  # Third attempt succeeds
-        ]
-    )
+    attempts = {"writes": 0}
+
+    async def send_request_side_effect(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method in {"Sys.GetInfo", "Energy.GetData", "Err.Get", "Time.Get"}:
+            return {"id": 1, "error": {"code": -32601, "message": "Method not found"}}
+        attempts["writes"] += 1
+        if attempts["writes"] < 3:
+            raise TimeoutError("timeout")
+        return {"result": {}}
+
+    client.send_request = AsyncMock(side_effect=send_request_side_effect)
 
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         # Use AUTO mode since PASSIVE is blocked at select level
         await hass.services.async_call(
@@ -200,8 +207,9 @@ async def test_select_mode_command_failure_retries(hass: HomeAssistant, mock_con
             blocking=True,
         )
 
-        # Should have called 3 retries (setup uses fetch_es_mode)
-        assert client.send_request.call_count == 3
+        # Four Rev 4.0 probes at setup, then 3 write retries
+        assert attempts["writes"] == 3
+        assert client.send_request.call_count == 7
 
 
 async def test_select_mode_all_retries_fail(hass: HomeAssistant, mock_config_entry):
@@ -460,6 +468,7 @@ async def test_select_ups_sends_exact_payload_and_pauses_polling(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         pause_before = client.pause_polling.call_count
         resume_before = client.resume_polling.call_count
@@ -509,6 +518,7 @@ async def test_select_ups_resumes_polling_after_failure(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         resume_before = client.resume_polling.call_count
         entity_id = _operating_mode_state(hass).entity_id
@@ -556,6 +566,7 @@ async def test_auto_and_ai_remain_selectable_without_ups_profile(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         requests_before = client.send_request.call_count
         await hass.services.async_call(
@@ -594,6 +605,7 @@ async def test_manual_and_passive_remain_blocked_on_ups_capable_profile(
     with _patch_all(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         requests_before = client.send_request.call_count
         entity_id = _operating_mode_state(hass).entity_id

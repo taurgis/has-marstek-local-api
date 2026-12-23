@@ -34,6 +34,7 @@ from .flow_helpers import (
     identity_macs_from_mapping,
     metadata_from_device_info,
 )
+from .rev40_capabilities import async_reprobe_after_firmware_change
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,6 +86,11 @@ def apply_entry_metadata_update(
         _apply_runtime_metadata(entry, updates)
 
     _update_device_registry(hass, entry, updates)
+    if "version" in updates and not should_reload and entry.state is ConfigEntryState.LOADED:
+        hass.async_create_task(
+            async_reprobe_after_firmware_change(hass, entry),
+            f"Marstek Rev 4.0 reprobe {entry.entry_id}",
+        )
     return True
 
 

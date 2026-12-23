@@ -44,7 +44,7 @@ from custom_components.marstek.services import (
     ATTR_POWER,
     SERVICE_SET_PASSIVE_MODE,
 )
-from tests.conftest import create_mock_scanner
+from tests.conftest import create_mock_scanner, finish_rev40_probe
 
 _BLE_MAC = "02feedface34"
 _WIFI_MAC = "02cafebabe34"
@@ -155,6 +155,7 @@ async def test_set_passive_mode_live_venus_e_150_truncated_device_id(
         entry.add_to_hass(hass)
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
         assert entry.state == ConfigEntryState.LOADED
 
         device_registry = dr.async_get(hass)
@@ -265,6 +266,7 @@ async def test_live_device_going_quiet_logs_once_and_recovers(
         )
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(entry)
 
         coordinator = entry.runtime_data.coordinator
         assert coordinator.data.get("battery_soc") is not None

@@ -34,7 +34,7 @@ from custom_components.marstek.services import (
     SERVICE_SET_MANUAL_SCHEDULE,
     SERVICE_SET_MANUAL_SCHEDULES,
 )
-from tests.conftest import create_mock_client, patch_marstek_integration
+from tests.conftest import create_mock_client, finish_rev40_probe, patch_marstek_integration
 
 DEVICE_IDENTIFIER = format_mac("AA:BB:CC:DD:EE:FF")
 
@@ -88,6 +88,7 @@ async def test_set_manual_schedule_service(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         assert mock_config_entry.state == ConfigEntryState.LOADED
 
@@ -134,6 +135,7 @@ async def test_e_mini_single_schedule_rejects_slot_six_before_udp(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -187,6 +189,7 @@ async def test_e_mini_manual_schedule_sends_manual_set_from_power_sign(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -230,6 +233,7 @@ async def test_e_mini_zero_watt_enabled_slot_sends_charge_flag(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -273,6 +277,7 @@ async def test_venus_e_manual_schedule_omits_manual_set(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -308,6 +313,9 @@ async def test_clear_manual_schedules_service(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
+        client.pause_polling.reset_mock()
+        client.resume_polling.reset_mock()
 
         assert mock_config_entry.state == ConfigEntryState.LOADED
 
@@ -351,6 +359,7 @@ async def test_e_mini_clear_sends_six_commands_with_single_pause(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -385,6 +394,9 @@ async def _clear_with_failing_slots(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
+        client.pause_polling.reset_mock()
+        client.resume_polling.reset_mock()
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
 
@@ -458,6 +470,9 @@ async def test_set_manual_schedules_service(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
+        client.pause_polling.reset_mock()
+        client.resume_polling.reset_mock()
 
         assert mock_config_entry.state == ConfigEntryState.LOADED
 
@@ -518,6 +533,7 @@ async def test_e_mini_batch_schedules_send_unsigned_power_and_manual_set(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -578,6 +594,7 @@ async def test_e_mini_batch_rejects_before_pause_or_udp(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
         device = async_lookup_device_by_identifier(dr.async_get(hass), (DOMAIN, DEVICE_IDENTIFIER))
         assert device is not None
         client.send_request.reset_mock()
@@ -622,6 +639,7 @@ async def test_set_manual_schedules_invalid_time_format(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))
@@ -661,6 +679,7 @@ async def test_set_manual_schedules_invalid_time_range(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))
@@ -707,6 +726,7 @@ async def test_set_manual_schedules_power_out_of_range(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))
@@ -751,6 +771,7 @@ async def test_set_manual_schedules_mixed_invalid_entry(
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))

@@ -33,6 +33,7 @@ mock_device/
 - **Battery physics**: round-trip conversion losses, SOC tapering, standby draw and a thermal model the BMS gates charging on
 - **Mode Support**: Auto, AI, Manual, Passive; UPS only when the profile reports `supports_ups`
 - **SYS writes**: Capable firmware accepts `DOD.SET`, `Ble.Adv`, and `Led.Ctrl` with `set_result: true`; legacy firmware returns `-32601 Method not found`
+- **Rev 4.0 / firmware 152**: `--ver 152` answers `Sys.GetInfo`, `Energy.GetData` (0.01 kWh), `Err.Get` (hex strings such as `"0x800"`), `Time.Get`, and accepts `Sys.Reboot`, `Time.Set`, `Set.MaxChargePower`, and `Set.Ver`. Older profiles keep `-32601` for the new Rev 4.0 methods. `Set.Ver` on Control 149+ still follows the existing recv list.
 - **Passive Mode Timer**: Automatic expiration after configured duration
 - **Manual Schedules**: Slots 0–9, or 0–5 for Venus E mini
 - **Household Simulation**: Realistic time-of-day consumption patterns

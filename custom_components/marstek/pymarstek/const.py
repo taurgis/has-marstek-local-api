@@ -18,6 +18,14 @@ CMD_EM_STATUS: Final = "EM.GetStatus"
 CMD_DOD_SET: Final = "DOD.SET"
 CMD_BLE_ADV: Final = "Ble.Adv"
 CMD_LED_CTRL: Final = "Led.Ctrl"
+CMD_SYS_GET_INFO: Final = "Sys.GetInfo"
+CMD_ENERGY_GET_DATA: Final = "Energy.GetData"
+CMD_ERR_GET: Final = "Err.Get"
+CMD_TIME_GET: Final = "Time.Get"
+CMD_TIME_SET: Final = "Time.Set"
+CMD_SYS_REBOOT: Final = "Sys.Reboot"
+CMD_SET_MAX_CHARGE_POWER: Final = "Set.MaxChargePower"
+CMD_SET_VER: Final = "Set.Ver"
 
 DOD_MIN_VALUE: Final = 30
 DOD_MAX_VALUE: Final = 88

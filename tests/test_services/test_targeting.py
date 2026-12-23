@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -22,7 +24,7 @@ from custom_components.marstek.services import (
     SERVICE_REQUEST_DATA_SYNC,
     SERVICE_SET_PASSIVE_MODE,
 )
-from tests.conftest import create_mock_client, patch_marstek_integration
+from tests.conftest import create_mock_client, finish_rev40_probe, patch_marstek_integration
 
 DEVICE_IDENTIFIER = format_mac("AA:BB:CC:DD:EE:FF")
 
@@ -61,17 +63,23 @@ async def test_service_command_failure_retries(
 
     client = create_mock_client()
     # Setup succeeds (first call), then 2 failures + 1 success for retries
-    client.send_request = AsyncMock(
-        side_effect=[
-            TimeoutError("timeout"),  # First service attempt fails
-            TimeoutError("timeout"),  # Second attempt fails
-            {"result": {}},  # Third attempt succeeds
-        ]
-    )
+    attempts = {"writes": 0}
+
+    async def send_request_side_effect(message: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        method = json.loads(message).get("method")
+        if method in {"Sys.GetInfo", "Energy.GetData", "Err.Get", "Time.Get"}:
+            return {"id": 1, "error": {"code": -32601, "message": "Method not found"}}
+        attempts["writes"] += 1
+        if attempts["writes"] < 3:
+            raise TimeoutError("timeout")
+        return {"result": {}}
+
+    client.send_request = AsyncMock(side_effect=send_request_side_effect)
 
     with patch_marstek_integration(client=client):
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
+        await finish_rev40_probe(mock_config_entry)
 
         device_registry = dr.async_get(hass)
         device = async_lookup_device_by_identifier(device_registry, (DOMAIN, DEVICE_IDENTIFIER))
@@ -88,8 +96,9 @@ async def test_service_command_failure_retries(
             blocking=True,
         )
 
-        # Should have called 3 retries (setup uses fetch_es_mode)
-        assert client.send_request.call_count == 3
+        # Four Rev 4.0 probes at setup, then 3 write retries
+        assert attempts["writes"] == 3
+        assert client.send_request.call_count == 7
 
 
 @pytest.mark.asyncio

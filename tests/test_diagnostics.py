@@ -48,6 +48,7 @@ def mock_coordinator() -> MagicMock:
     coordinator.last_update_success_time = datetime(2026, 1, 27, 10, 30, 0, tzinfo=UTC)
     coordinator.last_update_attempt_time = datetime(2026, 1, 27, 10, 30, 0, tzinfo=UTC)
     coordinator.consecutive_failures = 0
+    coordinator.rev40 = None
     return coordinator
 
 
@@ -85,6 +86,7 @@ async def test_async_get_config_entry_diagnostics(
     assert "coordinator" in result
     assert "coordinator_data" in result
     assert "scanner" in result
+    assert "rev40_capabilities" in result
     assert "last_exception" in result
     assert result["scanner"] == {"initialized": False}
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import cast
 
 import voluptuous as vol
 from homeassistant.components.device_automation import (  # type: ignore[attr-defined]
@@ -183,7 +184,7 @@ async def _verify_action_command(
 
 async def async_validate_action_config(hass: HomeAssistant, config: ConfigType) -> ConfigType:
     """Validate config for device actions."""
-    config = ACTION_SCHEMA(config)
+    config = cast(ConfigType, ACTION_SCHEMA(config))
     device_id: str = config[CONF_DEVICE_ID]
     action_type: str = config[CONF_TYPE]
 
