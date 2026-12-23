@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.16.0
+
+### Minor Changes
+
+- 5cdab74: Probe Marstek Open API Rev 4.0 read methods after setup and cache which ones the device supports.
+- 265226b: Read depth of discharge, the panel LED, and Bluetooth advertising back from Sys.GetInfo when the battery supports it. Add diagnostic version and Bluetooth sensors, disabled by default, and a Max charge power sensor that starts enabled.
+- 27d330d: Add Energy.GetData charge and discharge sensors in kWh when the battery supports that read. Lifetime, day, and month totals use total_increasing. Lifetime totals start enabled. Day and month totals start disabled.
+- 8375deb: Add a Fault sensor and raw Err.Get code sensors when the battery supports that read. Fault starts enabled. The raw code sensors start disabled.
+- 2893009: Add a clock offset sensor and a Sync clock button when the battery supports Time.Get and Time.Set. Setup can set the clock once. Fault ignores negative codes and unreadable fields.
+- 7e649c3: Add a Restart EMS button when the battery supports Sys.GetInfo. The button sends the EMS reboot once and keeps the last readings while the battery restarts. Clock offset, Err.Get, and Time.Set validation follow the phase 5 review.
+- 1910386: Add Max charge power limit and Power version controls when the battery supports Sys.GetInfo. The number follows the charge limit the battery reports, and the select offers 800 W and the model top tier. EMS reboot recovery now waits for a failed poll or the end of the reboot window.
+
+### Patch Changes
+
+- 940ec63: Add screenshots of the combined overview on the battery fleet card.
+
 ## 1.15.0
 
 ### Minor Changes
