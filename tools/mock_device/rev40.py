@@ -54,6 +54,11 @@ class Rev40State:
         self.clock_offset = timedelta(0)
         self.reboot_type: int | None = None
         self._err_ticks = 0
+        # None keeps the alternating spec example. A set value is returned as-is.
+        self.ems_err: Any = None
+        self.bms_err: Any = "0x0"
+        self.inv_err: Any = "0x0"
+        self.mppt_err: Any = "0x0"
         self._energy_day: str | None = None
         self._energy_month: str | None = None
         self._day_charge_base = 0
@@ -119,10 +124,10 @@ def handle_rev40(
             "src": src,
             "result": {
                 "id": 0,
-                "EMS_ERR": rev40.next_ems_error(),
-                "BMS_ERR": "0x0",
-                "INV_ERR": "0x0",
-                "MPPT_ERR": "0x0",
+                "EMS_ERR": rev40.ems_err if rev40.ems_err is not None else rev40.next_ems_error(),
+                "BMS_ERR": rev40.bms_err,
+                "INV_ERR": rev40.inv_err,
+                "MPPT_ERR": rev40.mppt_err,
             },
         }
     if method == "Time.Get":

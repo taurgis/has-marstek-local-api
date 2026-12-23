@@ -38,6 +38,7 @@ from .const import (
     DOMAIN,
     ENERGY_DATA_POLL_INTERVAL,
     ENERGY_LIFETIME_STALE_SECONDS,
+    ERR_GET_POLL_INTERVAL,
     INITIAL_SETUP_REQUEST_DELAY,
     SYS_INFO_POLL_INTERVAL,
     WIFI_STATUS_KEYS,
@@ -54,6 +55,14 @@ from .helpers.energy_data import (
     clear_period_energy,
     energy_data_readable,
     energy_getdata_supported,
+)
+from .helpers.err_get import (
+    apply_err_get,
+    async_fetch_err_get,
+    carry_err_get,
+    clear_err_get,
+    err_get_readable,
+    err_get_supported,
 )
 from .helpers.plug_round_trip import (
     PLUG_STORE_KEY,
@@ -88,7 +97,7 @@ from .helpers.sys_info import (
     sys_info_has_readback,
 )
 from .pymarstek import MarstekUDPClient
-from .pymarstek.const import CMD_ENERGY_GET_DATA
+from .pymarstek.const import CMD_ENERGY_GET_DATA, CMD_ERR_GET
 from .pymarstek.rev40 import parse_energy_get_data, parse_sys_get_info, sys_info_readable
 from .scanner import MarstekScanner
 
@@ -123,12 +132,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._initial_device_ip = device_ip
         self._initial_device_port = device_port
 
-        # Track last fetch times for tiered polling. None means "never fetched"
-        # so the first cycle always runs even when time.monotonic() is still
-        # below the interval (fresh CI runners / recently rebooted hosts).
-        # WiFi and battery details are stamped separately so that enabling an
-        # entity mid-cycle triggers its first fetch on the next update instead
-        # of waiting out a shared slow-tier timestamp bumped by a skip.
+        # None means "never fetched", so the first cycle always runs.
         self._last_pv_fetch: float | None = None  # Medium interval
         self._last_wifi_fetch: float | None = None  # Slow interval (WiFi status)
         self._last_bat_fetch: float | None = None  # Slow interval (battery details)
@@ -140,6 +144,11 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._energy_backoff = RETRY_BACKOFF_INITIAL
         self._energy_next_at = 0.0
         self._last_energy_success_at: float | None = None
+        self._last_err_fetch: float | None = None
+        self._err_listeners: list[CALLBACK_TYPE] = []
+        self._err_failures = 0
+        self._err_backoff = RETRY_BACKOFF_INITIAL
+        self._err_next_at = 0.0
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -454,22 +463,25 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Use library method to get device status
             # Pass flags to control which data types to fetch
             # Device requires delay between requests for stability (configurable)
-            device_status = carry_energy_data(
+            device_status = carry_err_get(
                 self.data,
-                carry_sys_info(
+                carry_energy_data(
                     self.data,
-                    await self.udp_client.get_device_status(
-                        current_ip,
-                        port=current_port,
-                        timeout=request_timeout,
-                        include_pv=include_pv,
-                        include_wifi=include_wifi,
-                        include_em=self.profile.supports_em_status,
-                        include_bat=include_bat,
-                        parallel_requests=parallel_requests,
-                        delay_between_requests=request_delay,
-                        previous_status=self.data,  # Preserve values on partial failures
-                        profile=self.profile,
+                    carry_sys_info(
+                        self.data,
+                        await self.udp_client.get_device_status(
+                            current_ip,
+                            port=current_port,
+                            timeout=request_timeout,
+                            include_pv=include_pv,
+                            include_wifi=include_wifi,
+                            include_em=self.profile.supports_em_status,
+                            include_bat=include_bat,
+                            parallel_requests=parallel_requests,
+                            delay_between_requests=request_delay,
+                            previous_status=self.data,  # Preserve values on partial failures
+                            profile=self.profile,
+                        ),
                     ),
                 ),
             )
@@ -486,6 +498,7 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise_if_invalid_status(current_ip, device_status, _LOGGER)
             await self._async_poll_sys_info(device_status, current_ip, current_port)
             await self._async_poll_energy_data(device_status, current_ip, current_port)
+            await self._async_poll_err_get(device_status, current_ip, current_port)
             self._expire_stale_lifetime(device_status)
             _LOGGER.debug(
                 "Device %s poll done: SOC %s%%, Power %sW, Mode %s, Status %s "
@@ -844,6 +857,103 @@ class MarstekDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if time.time() - last_success < ENERGY_LIFETIME_STALE_SECONDS:
             return False
         return clear_lifetime_energy(data)
+
+    @callback
+    def async_add_err_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        """Call *listener* when Err.Get becomes supported."""
+        self._err_listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._err_listeners:
+                self._err_listeners.remove(listener)
+
+        return _remove
+
+    async def async_err_get_ready(self) -> None:
+        """Publish Err.Get once the probe says the read is supported."""
+        if not err_get_supported(self.rev40):
+            return
+        for listener in list(self._err_listeners):
+            listener()
+        reply = self.rev40.err_reply
+        self.rev40.err_reply = None
+        if isinstance(reply, dict) and err_get_readable(reply):
+            data = dict(self.data or {})
+            apply_err_get(data, reply)
+            self._last_err_fetch = time.monotonic()
+            self.async_set_updated_data(data)
+            return
+        await self.async_refresh_err_get(force=True)
+
+    async def async_refresh_err_get(self, *, force: bool = False) -> None:
+        """Read Err.Get and publish it. Failures leave other data alone."""
+        if not self._err_read_due(time.monotonic(), force=force):
+            return
+        data = dict(self.data or {})
+        async with polling_paused(self.udp_client, self.device_ip):
+            stored = await self._async_store_err_get(data, self.device_ip, self.device_port)
+        if stored:
+            self.async_set_updated_data(data)
+
+    async def _async_poll_err_get(
+        self, device_status: dict[str, Any], host: str, port: int
+    ) -> None:
+        """Include Err.Get in this poll when the 5 minute interval elapsed."""
+        if not self._err_read_due(time.monotonic(), force=False):
+            return
+        await self._async_store_err_get(device_status, host, port)
+
+    def _err_read_due(self, now: float, *, force: bool) -> bool:
+        """Return True when a supported Err.Get read may be sent."""
+        if not err_get_supported(self.rev40):
+            return False
+        if force:
+            return True
+        if self._err_failures:
+            return now >= self._err_next_at
+        return self._interval_elapsed(self._last_err_fetch, now, float(ERR_GET_POLL_INTERVAL))
+
+    async def _async_store_err_get(self, data: dict[str, Any], host: str, port: int) -> bool:
+        """Fetch Err.Get into *data*. Return True when *data* changed."""
+        self._last_err_fetch = time.monotonic()
+        response, outcome = await async_fetch_err_get(
+            self.udp_client,
+            host,
+            port,
+            self._get_request_timeout(),
+        )
+        if outcome == "unsupported":
+            await self._async_mark_err_unsupported()
+            return True
+        if outcome != "ok" or response is None:
+            return self._note_err_failure(data)
+        self._err_failures = 0
+        self._err_backoff = RETRY_BACKOFF_INITIAL
+        self._err_next_at = 0.0
+        apply_err_get(data, response)
+        return True
+
+    def _note_err_failure(self, data: dict[str, Any]) -> bool:
+        """Back off after a transient Err.Get error. Return True if data changed."""
+        self._err_failures += 1
+        if self._err_failures > 1:
+            self._err_backoff = min(self._err_backoff * 2, RETRY_BACKOFF_MAX)
+        self._err_next_at = time.monotonic() + self._err_backoff
+        if self._err_failures < NO_REPLY_AFTER:
+            return False
+        clear_err_get(data)
+        return True
+
+    async def _async_mark_err_unsupported(self) -> None:
+        """Store an unsupported Err.Get verdict and stop polling that read."""
+        self.rev40.methods[CMD_ERR_GET] = MethodVerdict.UNSUPPORTED
+        self.rev40.note_unsupported(CMD_ERR_GET)
+        await remember_rev40_cache(
+            self.hass,
+            self._entry.entry_id,
+            self.rev40,
+            restore_on_setup=False,
+        )
 
     async def _async_mark_energy_unsupported(self) -> None:
         """Store an unsupported Energy.GetData verdict and stop polling that read."""

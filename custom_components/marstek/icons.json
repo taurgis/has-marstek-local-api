@@ -267,6 +267,21 @@
       "energy_mon_discharge": {
         "default": "mdi:battery-arrow-down"
       },
+      "err_ems": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "err_bms": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "err_inv": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "err_mppt": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "err_active_count": {
+        "default": "mdi:counter"
+      },
       "max_charge_power": {
         "default": "mdi:battery-charging"
       }
@@ -294,6 +309,13 @@
       },
       "discharge_permission": {
         "default": "mdi:battery-minus"
+      },
+      "fault": {
+        "default": "mdi:alert-circle-outline",
+        "state": {
+          "on": "mdi:alert-circle",
+          "off": "mdi:check-circle-outline"
+        }
       }
     },
     "select": {

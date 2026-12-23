@@ -76,3 +76,12 @@ BINARY_SENSORS: tuple[MarstekBinarySensorEntityDescription, ...] = (
         value_fn=lambda data: battery_is_charging(data.get("battery_power")),
     ),
 )
+
+# Created only after the Rev 4.0 probe says Err.Get is supported.
+# On means at least one reported code is not zero.
+FAULT_BINARY_SENSOR = MarstekBinarySensorEntityDescription(
+    key="fault",
+    translation_key="fault",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+    value_fn=lambda data: data.get("err_fault"),
+)

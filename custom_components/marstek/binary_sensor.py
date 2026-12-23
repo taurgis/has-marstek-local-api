@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -26,8 +26,10 @@ from .helpers.battery_automation import (
 )
 from .helpers.binary_sensor_descriptions import (
     BINARY_SENSORS,
+    FAULT_BINARY_SENSOR,
     MarstekBinarySensorEntityDescription,
 )
+from .helpers.err_get import err_get_supported
 from .pymarstek.const import DOD_DEFAULT_VALUE
 
 # Read-only platform: every value comes from the shared coordinator, so
@@ -51,6 +53,13 @@ class MarstekBinarySensor(MarstekEntity, BinarySensorEntity):
         """Initialize the binary sensor."""
         super().__init__(coordinator, device_info, description)
         self._config_entry = config_entry
+
+    @property
+    def available(self) -> bool:
+        """Return False for the Fault sensor once Err.Get is unsupported."""
+        if self.entity_description.key == "fault" and not err_get_supported(self.coordinator.rev40):
+            return False
+        return super().available
 
     @property
     def is_on(self) -> bool | None:
@@ -171,3 +180,19 @@ async def async_setup_entry(
             entity_cls = _entity_class(description.key)
             entities.append(entity_cls(coordinator, device_info, description, config_entry))
     async_add_entities(entities)
+
+    added_fault = False
+
+    @callback
+    def _async_add_fault_sensor() -> None:
+        """Add the Fault sensor once the probe says Err.Get is supported."""
+        nonlocal added_fault
+        if added_fault or not err_get_supported(coordinator.rev40):
+            return
+        added_fault = True
+        async_add_entities(
+            [MarstekBinarySensor(coordinator, device_info, FAULT_BINARY_SENSOR, config_entry)]
+        )
+
+    _async_add_fault_sensor()
+    config_entry.async_on_unload(coordinator.async_add_err_listener(_async_add_fault_sensor))

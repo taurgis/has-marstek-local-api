@@ -423,6 +423,21 @@
       },
       "energy_mon_discharge": {
         "name": "Monthly discharge energy"
+      },
+      "err_ems": {
+        "name": "EMS error code"
+      },
+      "err_bms": {
+        "name": "BMS error code"
+      },
+      "err_inv": {
+        "name": "Inverter error code"
+      },
+      "err_mppt": {
+        "name": "MPPT error code"
+      },
+      "err_active_count": {
+        "name": "Active error count"
       }
     },
     "select": {
@@ -456,6 +471,9 @@
       },
       "discharge_permission": {
         "name": "Discharge permission"
+      },
+      "fault": {
+        "name": "Fault"
       }
     },
     "number": {

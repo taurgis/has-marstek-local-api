@@ -18,10 +18,12 @@ from .const import BAT_STATUS_KEYS, EM_STATUS_KEYS
 from .coordinator import MarstekDataUpdateCoordinator
 from .entity import MarstekEntity
 from .helpers.energy_data import energy_getdata_supported
+from .helpers.err_get import err_get_supported
 from .helpers.restart_detector import RESTART_CARD_ATTRIBUTES
 from .helpers.sensor_descriptions import (
     API_STABILITY_SENSORS,
     ENERGY_DATA_SENSORS,
+    ERR_GET_SENSORS,
     PV_SENSORS,
     SENSORS,
     SYS_INFO_SENSORS,
@@ -37,6 +39,7 @@ from .pymarstek.energy_guard import (
 
 _LOGGER = logging.getLogger(__name__)
 _ENERGY_SENSOR_KEYS = frozenset(description.key for description in ENERGY_DATA_SENSORS)
+_ERR_SENSOR_KEYS = frozenset(description.key for description in ERR_GET_SENSORS)
 
 # Read-only platform: every value comes from the shared coordinator, so
 # Home Assistant never has to serialize updates for these entities.
@@ -91,6 +94,10 @@ class MarstekSensor(MarstekEntity, RestoreSensor, SensorEntity):
     def available(self) -> bool:
         """Return False for Energy.GetData sensors once that read is unsupported."""
         if self.entity_description.key in _ENERGY_SENSOR_KEYS and not energy_getdata_supported(
+            self.coordinator.rev40
+        ):
+            return False
+        if self.entity_description.key in _ERR_SENSOR_KEYS and not err_get_supported(
             self.coordinator.rev40
         ):
             return False
@@ -264,3 +271,20 @@ async def async_setup_entry(
 
     _async_add_energy_sensors()
     config_entry.async_on_unload(coordinator.async_add_energy_listener(_async_add_energy_sensors))
+
+    added_err = False
+
+    @callback
+    def _async_add_err_sensors() -> None:
+        """Add Err.Get sensors once the probe says the read is supported."""
+        nonlocal added_err
+        if added_err or not err_get_supported(coordinator.rev40):
+            return
+        added_err = True
+        async_add_entities(
+            MarstekSensor(coordinator, device_info, description, config_entry)
+            for description in ERR_GET_SENSORS
+        )
+
+    _async_add_err_sensors()
+    config_entry.async_on_unload(coordinator.async_add_err_listener(_async_add_err_sensors))

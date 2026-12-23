@@ -138,6 +138,8 @@ class Rev40CapabilityCache:
     sys_info_reply: dict[str, Any] | None = None
     # Last successful Energy.GetData reply from the probe. Not persisted.
     energy_reply: dict[str, Any] | None = None
+    # Last successful Err.Get reply from the probe. Not persisted.
+    err_reply: dict[str, Any] | None = None
     _logged_unsupported: set[str] = field(default_factory=set)
 
     def verdict(self, method: str) -> MethodVerdict:
@@ -254,6 +256,7 @@ def _replace_cache(cache: Rev40CapabilityCache, fresh: Rev40CapabilityCache) -> 
     cache.setup_settled = settled
     cache.sys_info_reply = fresh.sys_info_reply
     cache.energy_reply = fresh.energy_reply
+    cache.err_reply = fresh.err_reply
     cache._logged_unsupported = set(fresh._logged_unsupported)
 
 
@@ -412,6 +415,8 @@ async def async_probe_rev40_capabilities(
                 cache.sys_info_reply = response if isinstance(response, dict) else None
             if method == CMD_ENERGY_GET_DATA and outcome == MethodVerdict.SUPPORTED:
                 cache.energy_reply = response if isinstance(response, dict) else None
+            if method == CMD_ERR_GET and outcome == MethodVerdict.SUPPORTED:
+                cache.err_reply = response if isinstance(response, dict) else None
             if outcome == MethodVerdict.UNSUPPORTED and cache.note_unsupported(method):
                 _LOGGER.debug(
                     "Device %s does not support %s; caching unsupported",
@@ -474,6 +479,9 @@ async def _async_notify_sys_info(entry: ConfigEntry) -> None:
     energy_ready = getattr(coordinator, "async_energy_getdata_ready", None)
     if energy_ready is not None:
         await energy_ready()
+    err_ready = getattr(coordinator, "async_err_get_ready", None)
+    if err_ready is not None:
+        await err_ready()
 
 
 def profile_from_entry(entry: ConfigEntry) -> FirmwareProfile:

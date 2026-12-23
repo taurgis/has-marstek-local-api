@@ -212,6 +212,9 @@ SYS_INFO_POLL_INTERVAL: Final = 600
 # Energy dashboard and keeps the extra UDP off the fast poll.
 ENERGY_DATA_POLL_INTERVAL: Final = 300
 ENERGY_LIFETIME_STALE_SECONDS: Final = 24 * 60 * 60
+# Err.Get codes change only when a fault appears or clears. Five minutes
+# matches Energy.GetData and keeps the extra UDP off the fast poll.
+ERR_GET_POLL_INTERVAL: Final = 300
 DEFAULT_PARALLEL_API_REQUESTS: Final = False
 DEFAULT_REQUEST_DELAY: Final = 5.0  # Delay between API requests during polling
 DEFAULT_REQUEST_TIMEOUT: Final = 10.0  # Timeout for each API request
