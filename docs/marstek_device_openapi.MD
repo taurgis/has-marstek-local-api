@@ -4,13 +4,13 @@ Local reference for the Marstek Device Open API **Rev 3.1**, mapped to the behav
 
 Vendor source: [Marstek Device Open API Rev 3.1 PDF](https://static-eu.marstekenergy.com/ems/resource/agreement/MarstekDeviceOpenApi.pdf) (same family also published at [eu.hamedata.com](https://eu.hamedata.com/ems/resource/agreement/MarstekDeviceOpenApi.pdf)). There is no separate HTML API.
 
-> **Rev 4.0 / firmware 152:** Marstek has published [Open API Rev 4.0](https://github.com/MarstekEnergy/ha_marstek/blob/main/docs/Marstek%20Device%20Local%20API%EF%BC%88Rev%204.0%EF%BC%89.md), which adds `Sys.GetInfo`, `Sys.Reboot`, `Time.Get` / `Time.Set`, `Set.MaxChargePower`, `Energy.GetData`, `Err.Get`, and documents `Set.Ver`. Firmware **152** features are being added in phases. This integration currently probes the Rev 4.0 *read* methods after the first refresh, in the background, caches whether each one is supported, and keeps older firmware on the Rev 3.1 path (`-32601`, `424`, or `425` means unsupported). A silent device, or a reply that is neither supported nor unsupported, is retried with backoff and eventually stored as `no_reply`. When the probe says `Sys.GetInfo` is supported, the integration reads it every 10 minutes and again after a DOD, LED, or Bluetooth write, and the matching controls show that read-back. When the probe says `Energy.GetData` is supported, the integration reads it every 5 minutes and converts the 0.01 kWh counters to kWh. When the probe says `Err.Get` is supported, the integration reads it every 5 minutes and shows the raw hex codes. When the probe says `Time.Get` is supported, the integration reads it every 15 minutes and shows the clock offset in seconds. The Rev 4.0 clock has no timezone field, so it is treated as Home Assistant local time. `Time.Set` writes that local time from the **Sync clock** button, and once on setup when **Sync clock at setup** is on. When the probe says `Sys.GetInfo` is supported, the **Restart EMS** button sends `Sys.Reboot` with the EMS target (`type` 1). Inverter and battery reboots are not offered. `Set.Ver`, `Set.MaxChargePower`, `Reset.Factory` and `Wifi.SetConfig` stay without controls.
+> **Rev 4.0 / firmware 152:** Marstek has published [Open API Rev 4.0](https://github.com/MarstekEnergy/ha_marstek/blob/main/docs/Marstek%20Device%20Local%20API%EF%BC%88Rev%204.0%EF%BC%89.md), which adds `Sys.GetInfo`, `Sys.Reboot`, `Time.Get` / `Time.Set`, `Set.MaxChargePower`, `Energy.GetData`, `Err.Get`, and documents `Set.Ver`. Firmware **152** features are being added in phases. This integration currently probes the Rev 4.0 *read* methods after the first refresh, in the background, caches whether each one is supported, and keeps older firmware on the Rev 3.1 path (`-32601`, `424`, or `425` means unsupported). A silent device, or a reply that is neither supported nor unsupported, is retried with backoff and eventually stored as `no_reply`. When the probe says `Sys.GetInfo` is supported, the integration reads it every 10 minutes and again after a DOD, LED, or Bluetooth write, and the matching controls show that read-back. When the probe says `Energy.GetData` is supported, the integration reads it every 5 minutes and converts the 0.01 kWh counters to kWh. When the probe says `Err.Get` is supported, the integration reads it every 5 minutes and shows the raw hex codes. When the probe says `Time.Get` is supported, the integration reads it every 15 minutes and shows the clock offset in seconds. The Rev 4.0 clock has no timezone field, so it is treated as Home Assistant local time. `Time.Set` writes that local time from the **Sync clock** button, and once on setup when **Sync clock at setup** is on. When the probe says `Sys.GetInfo` is supported, the **Restart EMS** button sends `Sys.Reboot` with the EMS target (`type` 1). Inverter and battery reboots are not offered. When the probe says `Sys.GetInfo` is supported, **Max charge power limit** writes `Set.MaxChargePower` and **Power version** writes `Set.Ver` as a watt figure. Both controls follow the `Sys.GetInfo` read-back. `Reset.Factory` and `Wifi.SetConfig` stay without controls.
 
 > **Disclaimer:** The Local API is provided "as is" for local use only. Use at your own risk. Marstek is not liable for any damages, data loss, or legal issues caused by your use of the API. You are responsible for lawful and appropriate use.
 
 > **Vendor PDF warning:** The official PDF is poorly typeset. JSON examples are shuffled across chapters, punctuation and capitalization are inconsistent, and several samples contain errors such as `set_result: ture`. **Field tables and shipped/tested behavior take precedence over malformed examples.** This reference therefore uses Markdown tables for commands, parameters, units, and firmware gates instead of copying those examples.
 
-> **Protocol vs Home Assistant UI:** Chapter 4 of Rev 3.1 documents which *methods a device may accept*. This integration omits unsupported capability-gated entities rather than leaving them permanently unavailable, and it intentionally does **not** expose every documented write (see [Set.Ver and Reset.Factory](#setver-and-resetfactory-not-in-the-default-ui)). Unknown or unparseable discovery `ver` stays **legacy-safe**: no SYS/UPS writes, and energy scaling only where the firmware profile is known.
+> **Protocol vs Home Assistant UI:** Chapter 4 of Rev 3.1 documents which *methods a device may accept*. This integration omits unsupported capability-gated entities rather than leaving them permanently unavailable, and it intentionally does **not** expose every documented write (see [Set.Ver and Reset.Factory](#setver-and-resetfactory)). Unknown or unparseable discovery `ver` stays **legacy-safe**: no SYS/UPS writes, and energy scaling only where the firmware profile is known.
 
 ---
 
@@ -439,7 +439,7 @@ Rev 3.1 adds system writes. **No GET methods are documented for DOD, Bluetooth a
 | `DOD.SET` | `value` integer **30–88**, default **88** | Depth of discharge | Number entity when SYS is supported |
 | `Ble.Adv` | `enable`: **`1` enable advertising**, **`0` disable** (firmware; the PDF says the reverse) | The PDF table lists `0` enable / `1` disable, but VNSE3-0 150 and VNSA-0 150 send `AT+QBLEADVSTART` for `1` and `AT+QBLEADVSTOP` for `0` | Switch (on = advertising) |
 | `Led.Ctrl` | `state`: **`1` on**, **`0` off** | Panel LED | Switch |
-| `Set.Ver` | `version` | Charge/discharge power “version” (800 / 1200 VA / 1500 VA / 2200 VD / 2500 VE in the PDF) | **Not exposed** |
+| `Set.Ver` | `version` | Charge/discharge power version. The select sends 800 W or the model top tier. | Select when `Sys.GetInfo` is supported and the top tier is known |
 | `Reset.Factory` | `type` `1` clear totals, `2` keep totals (PDF wording) | Factory reset | **Not exposed** |
 
 SYS writes pause coordinator polling like other controls.
@@ -468,9 +468,11 @@ Result: `set_result` boolean.
 
 Result: `set_result` boolean.
 
-#### Set.Ver and Reset.Factory (not in the default UI)
+#### Set.Ver and Reset.Factory
 
-These methods exist in Rev 3.1. They are destructive or poorly specified (no readable current value). This integration documents them here and **does not** offer them as entities, services, or recommended actions.
+`Set.Ver` is offered as the **Power version** select when `Sys.GetInfo` is supported and the model top tier is known. The select sends 800 W or that top tier. `Sys.GetInfo` reports the active version as a code, and the select maps that code to watts.
+
+`Reset.Factory` stays unexposed. It is destructive, and this integration does not offer it as an entity, a service, or a recommended action.
 
 ---
 
@@ -575,3 +577,4 @@ The Docker mock `mock-marstek-2` (`172.28.0.25`, `--ver 150`) reproduces this wi
 - **2026-12-23** `Err.Get`: when the cached verdict is supported, poll every 5 minutes. Fault starts enabled. Raw hex code sensors start disabled. The Rev 4.0 document does not include the error-code table, so codes stay raw.
 - **2026-12-23** `Time.Get` / `Time.Set`: when the cached verdict is supported, poll every 15 minutes. Clock offset starts enabled. Sync clock is a config button. Setup sync is on by default and runs once.
 - **2026-12-23** `Sys.Reboot`: when `Sys.GetInfo` is supported, Restart EMS sends the EMS target once. Poll failures during the expected reboot keep the last readings. Inverter and battery reboots stay unexposed.
+- **2026-12-23** `Set.MaxChargePower` and `Set.Ver`: when `Sys.GetInfo` is supported, Max charge power limit and Power version write those methods once and read the new values back. Factory reset stays unexposed.

@@ -236,8 +236,8 @@ async def test_sys_unique_ids_stay_ble_mac_based_across_firmware(
 
 
 async def test_destructive_sys_methods_are_not_exposed(hass: HomeAssistant) -> None:
-    """Set.Ver and Reset.Factory stay out of validators, platforms, and entities."""
-    assert "Set.Ver" not in VALID_METHODS
+    """Reset.Factory stays out of validators, platforms, and entities."""
+    assert "Set.Ver" in VALID_METHODS
     assert "Reset.Factory" not in VALID_METHODS
     assert "number" in {platform.value for platform in PLATFORMS}
     assert "switch" in {platform.value for platform in PLATFORMS}

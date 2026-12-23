@@ -327,11 +327,17 @@
         "state": {
           "ups": "mdi:uninterruptible-power-supply"
         }
+      },
+      "power_version": {
+        "default": "mdi:transmission-tower"
       }
     },
     "number": {
       "depth_of_discharge": {
         "default": "mdi:battery-arrow-down"
+      },
+      "max_charge_power_limit": {
+        "default": "mdi:battery-charging"
       }
     },
     "switch": {

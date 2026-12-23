@@ -22,6 +22,8 @@ from .const import (
     CMD_ES_STATUS,
     CMD_LED_CTRL,
     CMD_PV_GET_STATUS,
+    CMD_SET_MAX_CHARGE_POWER,
+    CMD_SET_VER,
     CMD_SYS_GET_INFO,
     CMD_SYS_REBOOT,
     CMD_TIME_GET,
@@ -243,6 +245,16 @@ def set_time(params: dict[str, int]) -> str:
 def reboot_ems(device_id: int = 0) -> str:
     """Create a Sys.Reboot command for the EMS target only."""
     return build_command(CMD_SYS_REBOOT, {"id": device_id, "type": 1})
+
+
+def set_max_charge_power(power: int, device_id: int = 0) -> str:
+    """Create a Set.MaxChargePower command. ``power`` is watts."""
+    return build_command(CMD_SET_MAX_CHARGE_POWER, {"id": device_id, "power": power})
+
+
+def set_power_version(version: int, device_id: int = 0) -> str:
+    """Create a Set.Ver command. ``version`` is a watt figure."""
+    return build_command(CMD_SET_VER, {"id": device_id, "version": version})
 
 
 def get_em_status(device_id: int = 0) -> str:

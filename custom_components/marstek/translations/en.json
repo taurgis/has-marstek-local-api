@@ -463,6 +463,9 @@
           "passive": "Passive",
           "ups": "UPS"
         }
+      },
+      "power_version": {
+        "name": "Power version"
       }
     },
     "binary_sensor": {
@@ -492,6 +495,9 @@
     "number": {
       "depth_of_discharge": {
         "name": "Depth of discharge"
+      },
+      "max_charge_power_limit": {
+        "name": "Max charge power limit"
       }
     },
     "switch": {

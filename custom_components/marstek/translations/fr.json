@@ -463,6 +463,9 @@
           "passive": "Passif",
           "ups": "Onduleur (UPS)"
         }
+      },
+      "power_version": {
+        "name": "Version de puissance"
       }
     },
     "binary_sensor": {
@@ -492,6 +495,9 @@
     "number": {
       "depth_of_discharge": {
         "name": "Profondeur de décharge"
+      },
+      "max_charge_power_limit": {
+        "name": "Puissance de charge maximale"
       }
     },
     "switch": {

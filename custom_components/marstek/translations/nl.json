@@ -463,6 +463,9 @@
           "passive": "Passief",
           "ups": "UPS"
         }
+      },
+      "power_version": {
+        "name": "Vermogensversie"
       }
     },
     "binary_sensor": {
@@ -492,6 +495,9 @@
     "number": {
       "depth_of_discharge": {
         "name": "Ontlaaddiepte"
+      },
+      "max_charge_power_limit": {
+        "name": "Maximaal laadvermogen"
       }
     },
     "switch": {

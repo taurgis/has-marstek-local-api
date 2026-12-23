@@ -138,7 +138,7 @@ The percentage is what history keeps. The attempt, timeout, and latency counters
 
 ### Sys.GetInfo sensors
 
-These appear only when the battery answers `Sys.GetInfo`. The integration reads that method every 10 minutes, and once more right after a depth-of-discharge, LED, or Bluetooth write. A failed read keeps the last values and does not make the other entities unavailable. `Set.Ver` and `Set.MaxChargePower` stay without a control in this release.
+These appear only when the battery answers `Sys.GetInfo`. The integration reads that method every 10 minutes, and once more right after a depth-of-discharge, LED, Bluetooth, max-charge-power, or power-version write. A failed read keeps the last values and does not make the other entities unavailable.
 
 | Entity name | Key | Unit | Category | Default |
 |---|---|---|---|---|
@@ -231,7 +231,13 @@ A binary sensor is on or off. **CT connection** shows whether the battery is con
 | Venus E mini with a known firmware number below 150 | No (the depth of discharge, Bluetooth and LED controls still appear; UPS does not) |
 | Unknown firmware number | No |
 
-> You can pick Auto, AI, and UPS (when listed) directly. Manual and Passive need extra settings, such as a power and a time, so you set them with an action instead (see [Automations and services](services.md)). Venus E mini firmware 301 has no Passive mode, so it is left out of the select and the `Set passive mode` action refuses it. `Set.Ver` and factory reset are not operating modes and are not offered here.
+> You can pick Auto, AI, and UPS (when listed) directly. Manual and Passive need extra settings, such as a power and a time, so you set them with an action instead (see [Automations and services](services.md)). Venus E mini firmware 301 has no Passive mode, so it is left out of the select and the `Set passive mode` action refuses it. Factory reset is not an operating mode and is not offered here.
+
+**Power version** is a two-position select. It appears only when the battery answers `Sys.GetInfo` and the model top tier is known. The options are **800 W** and that top tier: 1500 W on Venus A, and 2500 W on Venus C, Venus D, Venus E and Venus E 2.0. Venus D uses 2500 W because that is the ceiling the firmware accepts. The select shows the version `Sys.GetInfo` reports. A version the select does not offer reads as unknown. If the model top tier is unknown, the select is left out and the integration logs that once. Venus E mini does not get this control. A failed write raises an error. The write is not retried.
+
+| Entity name | Key | Options | Category | Default |
+|---|---|---|---|---|
+| Power version | `power_version` | 800 W and the model top tier | Config | Enabled |
 
 ## Number (configuration)
 
@@ -244,6 +250,12 @@ This control, and the two switches below, only appear on supported firmware. Ven
 | Depth of discharge | `depth_of_discharge` | % | 30–88, step 1 | Config | Enabled (if supported). On firmware without `Sys.GetInfo`, shows 88 until a value this Home Assistant has written is restored. |
 
 On firmware that answers `Sys.GetInfo` (Open API Rev 4.0, firmware 152 and the capability probe), the number shows the depth of discharge the battery reports, and it is no longer marked assumed. A change made in the Marstek app shows up on the next read, at most 10 minutes later, and right after a write from Home Assistant. On older firmware the battery still cannot report the value. 88 is the firmware default, shown only before this Home Assistant has a saved write. After a write the battery accepts, a reload or a restart restores that value (`RestoreNumber`). That control stays marked assumed.
+
+**Max charge power limit** sets the charge ceiling in watts. It appears only when the battery answers `Sys.GetInfo` and the model top tier is known. The range is 0 W to that top tier, in steps of 1 W. The number shows the limit `Sys.GetInfo` reports, and Home Assistant reads that value again right after a write. Venus E mini does not get this control. A failed write raises an error. The write is not retried.
+
+| Entity name | Key | Unit | Range | Category | Default |
+|---|---|---|---|---|---|
+| Max charge power limit | `max_charge_power_limit` | W | 0 to the model top tier, step 1 | Config | Enabled |
 
 ## Switch (configuration)
 
@@ -264,15 +276,15 @@ Same firmware and model availability as depth of discharge. On firmware that ans
 
 When **Sync clock at setup** is on, the integration also sets the clock once when it starts or reloads. A failure is only logged. The write is not retried in a loop.
 
-**Restart EMS** appears only when the battery answers `Sys.GetInfo` and `Sys.Reboot` is allowed. Venus E mini keeps `Sys.Reboot` off. Pressing the button sends `Sys.Reboot` with the EMS target (`type` 1) once. The inverter and battery reboots (`type` 2 and 3) are not offered. The battery then drops off while it restarts. Polls that fail in that window keep the last readings, and the entities stay available. When the battery answers again, the integration probes any Rev 4.0 read that is still unknown and reads the supported values again. A failed command raises an error. The reboot itself is not retried.
+**Restart EMS** appears only when the battery answers `Sys.GetInfo` and `Sys.Reboot` is allowed. Venus E mini keeps `Sys.Reboot` off. Pressing the button sends `Sys.Reboot` with the EMS target (`type` 1) once. The inverter and battery reboots (`type` 2 and 3) are not offered. The battery then drops off while it restarts. Polls that fail in that window keep the last readings, and the entities stay available. Recovery starts after at least one failed poll in that window, or after the window has passed. A successful poll right after the command does not start recovery, so a reboot that begins later does not count those early failures. When recovery starts, the integration probes any Rev 4.0 read that is still unknown and reads the supported values again. A failed command raises an error. The reboot itself is not retried.
 
 | Entity name | Key | Category | Default |
 |---|---|---|---|
 | Restart EMS | `restart_ems` | Config | Enabled |
 
-**Restart EMS** starts enabled. It is the only way to restart the EMS from Home Assistant, it sits under Configuration, and a press is an explicit action. Disable it if a mistaken press would be costly.
+**Restart EMS** starts enabled because it is the only Home Assistant control that restarts the EMS, and a press is an explicit action under Configuration.
 
-The integration deliberately offers no control for a factory reset or for changing the firmware version (`Reset.Factory` and `Set.Ver` in the Open API).
+The integration deliberately offers no control for a factory reset (`Reset.Factory` in the Open API).
 
 ## Device grouping
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, NoReturn
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
@@ -35,6 +35,26 @@ def sys_write_target(config_entry: ConfigEntry) -> tuple[str, int]:
 def sys_write_timeout(config_entry: ConfigEntry) -> float:
     """Return the configured UDP timeout for a SYS write."""
     return float(config_entry.options.get(CONF_REQUEST_TIMEOUT, DEFAULT_REQUEST_TIMEOUT))
+
+
+def raise_sys_write_error(err: BaseException) -> NoReturn:
+    """Map a SYS write transport error to a translated HomeAssistantError."""
+    if isinstance(err, TimeoutError):
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="sys_write_timeout",
+        ) from err
+    if isinstance(err, ValidationError):
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="sys_write_invalid",
+            translation_placeholders={"error": err.message},
+        ) from err
+    raise HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="sys_write_failed",
+        translation_placeholders={"error": str(err)},
+    ) from err
 
 
 def require_sys_write_ack(response: Any) -> None:
@@ -99,21 +119,6 @@ async def async_send_sys_write(
     async with polling_paused(udp_client, host):
         try:
             response = await _send_sys_write_with_retries(udp_client, command, host, port, timeout)
-        except TimeoutError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="sys_write_timeout",
-            ) from err
-        except ValidationError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="sys_write_invalid",
-                translation_placeholders={"error": err.message},
-            ) from err
-        except (OSError, ValueError) as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="sys_write_failed",
-                translation_placeholders={"error": str(err)},
-            ) from err
+        except (TimeoutError, ValidationError, OSError, ValueError) as err:
+            raise_sys_write_error(err)
         require_sys_write_ack(response)

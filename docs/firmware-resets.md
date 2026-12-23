@@ -114,6 +114,6 @@ A poll is one round of questions Home Assistant asks the battery, every 30 secon
 <details class="details custom-block">
 <summary>Technical details</summary>
 
-- `Reset.Factory` and `Set.Ver` are in the firmware from Control 149 (Venus A 148.7) on. The integration does not send them and does not expose them.
+- `Reset.Factory` and `Set.Ver` are in the firmware from Control 149 (Venus A 148.7) on. The integration sends `Set.Ver` only from the Power version select, and only when `Sys.GetInfo` is supported. `Reset.Factory` is not sent and is not exposed.
 
 </details>
