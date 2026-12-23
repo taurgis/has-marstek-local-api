@@ -688,6 +688,9 @@
     "ems_reboot_failed": {
       "message": "Impossible de redémarrer l'EMS"
     },
+    "power_write_not_allowed": {
+      "message": "Cette batterie ne peut pas modifier la limite de puissance pour le moment"
+    },
     "unsupported_device": {
       "message": "La prise en charge de la batterie Venus E 2.0 est expérimentale. Confirmez la batterie pour l’ajouter."
     },

@@ -18,7 +18,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.marstek.const import DOMAIN
 from custom_components.marstek.firmware_profile import resolve_firmware_profile
-from custom_components.marstek.helpers import power_limits
 from custom_components.marstek.helpers.power_limits import (
     async_send_power_write,
     log_unknown_top_tier,
@@ -142,14 +141,23 @@ def test_power_payloads_and_model_tiers() -> None:
     assert read_back_int({"sys_set_ver": 1}, "sys_set_ver") == 1
 
 
-def test_unknown_top_tier_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:
-    """An unknown family logs the missing top tier once."""
-    profile = resolve_firmware_profile("UnknownBox", 152)
-    power_limits._LOGGED_UNKNOWN_TOP_TIER.clear()
+def test_unknown_top_tier_is_logged_once_per_coordinator(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unknown family logs once per coordinator, and again after a reload."""
+
+    class _Coordinator:
+        def __init__(self) -> None:
+            self.profile = resolve_firmware_profile("UnknownBox", 152)
+            self.unknown_top_tier_logged = False
+
+    first = _Coordinator()
+    second = _Coordinator()
     with caplog.at_level(logging.INFO):
-        log_unknown_top_tier(profile)
-        log_unknown_top_tier(profile)
-    assert caplog.text.count("No power-version select") == 1
+        log_unknown_top_tier(first)
+        log_unknown_top_tier(first)
+        log_unknown_top_tier(second)
+    assert caplog.text.count("No power-version select") == 2
 
 
 @pytest.mark.asyncio
@@ -287,6 +295,34 @@ async def test_unsupported_verdict_makes_power_controls_unavailable(
     await hass.async_block_till_done()
     assert hass.states.get(number_id).state == STATE_UNAVAILABLE
     assert hass.states.get(select_id).state == STATE_UNAVAILABLE
+
+
+@pytest.mark.asyncio
+async def test_power_writes_are_refused_when_no_longer_allowed(
+    hass: HomeAssistant,
+) -> None:
+    """A write is refused and not sent once the Sys.GetInfo verdict disallows it."""
+    entry = _entry()
+    client = _client(supported=True)
+    await _setup(hass, entry, client)
+    coordinator = entry.runtime_data.coordinator
+    registry = er.async_get(hass)
+    number_id = registry.async_get_entity_id("number", DOMAIN, _unique_id("max_charge_power_limit"))
+    select_id = registry.async_get_entity_id("select", DOMAIN, _unique_id("power_version"))
+    assert number_id is not None
+    assert select_id is not None
+    number = hass.data["number"].get_entity(number_id)
+    select = hass.data["select"].get_entity(select_id)
+    assert number is not None
+    assert select is not None
+    coordinator.rev40.methods[CMD_SYS_GET_INFO] = MethodVerdict.UNSUPPORTED
+    with pytest.raises(HomeAssistantError) as number_error:
+        await number.async_set_native_value(1000)
+    with pytest.raises(HomeAssistantError) as select_error:
+        await select.async_select_option("800 W")
+    assert number_error.value.translation_key == "power_write_not_allowed"
+    assert select_error.value.translation_key == "power_write_not_allowed"
+    assert client.power_state["writes"] == []
 
 
 @pytest.mark.asyncio

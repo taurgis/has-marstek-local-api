@@ -79,7 +79,7 @@ async def async_setup_entry(
         profile = coordinator.profile
         if power_version_options(profile) is None:
             if coordinator.rev40.write_allowed(CMD_SET_VER, profile):
-                log_unknown_top_tier(profile)
+                log_unknown_top_tier(coordinator)
             return
         if not set_ver_allowed(coordinator.rev40, profile):
             return
@@ -250,6 +250,11 @@ class MarstekPowerVersionSelect(MarstekEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Send Set.Ver once, then read Sys.GetInfo back."""
+        if not set_ver_allowed(self.coordinator.rev40, self.coordinator.profile):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="power_write_not_allowed",
+            )
         if option not in self._attr_options:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

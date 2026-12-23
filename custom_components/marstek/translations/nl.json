@@ -688,6 +688,9 @@
     "ems_reboot_failed": {
       "message": "Kon de EMS niet herstarten"
     },
+    "power_write_not_allowed": {
+      "message": "Deze batterij kan de vermogenslimiet nu niet wijzigen"
+    },
     "unsupported_device": {
       "message": "Ondersteuning voor Venus E 2.0 is experimenteel. Bevestig het apparaat om het toe te voegen."
     },

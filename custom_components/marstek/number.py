@@ -14,7 +14,7 @@ from homeassistant.components.number import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MarstekConfigEntry
@@ -116,7 +116,7 @@ async def async_setup_entry(
             return
         if model_top_tier_w(profile) is None:
             if coordinator.rev40.write_allowed(CMD_SET_MAX_CHARGE_POWER, profile):
-                log_unknown_top_tier(profile)
+                log_unknown_top_tier(coordinator)
             return
         if not max_charge_power_allowed(coordinator.rev40, profile):
             return
@@ -232,6 +232,11 @@ class MarstekMaxChargePowerNumber(MarstekEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Send Set.MaxChargePower once, then read Sys.GetInfo back."""
+        if not max_charge_power_allowed(self.coordinator.rev40, self.coordinator.profile):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="power_write_not_allowed",
+            )
         if not float(value).is_integer():
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

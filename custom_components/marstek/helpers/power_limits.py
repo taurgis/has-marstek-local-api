@@ -12,7 +12,8 @@ maps back to watts.
 The power-version select offers 800 W and the model's top tier. Venus A is
 1500 W, Venus D is 2500 W (the firmware ceiling; the documented Set.Ver
 tier is 2200 W), and Venus C, Venus E and Venus E 2.0 are 2500 W. An
-unknown family has no select. The integration logs that once.
+unknown family has no select. Each config entry logs that once, and a
+reload logs it again.
 
 Each write is sent once. A failed reply is raised to the caller.
 """
@@ -62,8 +63,6 @@ _MODEL_TOP_TIER_W: Final[dict[DeviceFamily, int]] = {
     DeviceFamily.VENUS_E2: 2500,
 }
 
-_LOGGED_UNKNOWN_TOP_TIER: set[str] = set()
-
 
 def model_top_tier_w(profile: FirmwareProfile) -> int | None:
     """Return the model's top power tier, or None when it is unknown."""
@@ -82,15 +81,14 @@ def power_version_options(profile: FirmwareProfile) -> list[str] | None:
     return options
 
 
-def log_unknown_top_tier(profile: FirmwareProfile) -> None:
-    """Log once when a family has no known top power tier."""
-    key = profile.family.value
-    if key in _LOGGED_UNKNOWN_TOP_TIER:
+def log_unknown_top_tier(coordinator: Any) -> None:
+    """Log once per coordinator when the family has no known top power tier."""
+    if coordinator.unknown_top_tier_logged:
         return
-    _LOGGED_UNKNOWN_TOP_TIER.add(key)
+    coordinator.unknown_top_tier_logged = True
     _LOGGER.info(
         "No power-version select for %s: the model top tier is unknown",
-        key,
+        coordinator.profile.family.value,
     )
 
 

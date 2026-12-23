@@ -139,6 +139,7 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
         self._reboot_recover = False
         self._reboot_saw_failure = False
         self._reboot_recover_task: asyncio.Task[None] | None = None
+        self.unknown_top_tier_logged = False
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup

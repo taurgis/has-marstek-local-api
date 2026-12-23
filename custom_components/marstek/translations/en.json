@@ -688,6 +688,9 @@
     "ems_reboot_failed": {
       "message": "Could not restart the EMS"
     },
+    "power_write_not_allowed": {
+      "message": "This battery cannot change the power limit right now"
+    },
     "unsupported_device": {
       "message": "Venus E 2.0 support is experimental. Confirm the device to add it."
     },
