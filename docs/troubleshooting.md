@@ -33,7 +33,7 @@ If they are missing:
 - The Open API documents **no GET methods** for DOD, Bluetooth advertising or LED, which is why Home Assistant restores the last successful write.
 - The Open API PDF documents `Ble.Adv` backwards. That is where the inverted Bluetooth value in earlier versions came from.
 - Older notes that "LED is not in the API" applied to legacy Open API firmware. Capable firmware has a **Panel LED** switch (`Led.Ctrl`).
-- `Set.Ver` and factory reset are intentionally not exposed in the default UI.
+- Factory reset is intentionally not exposed in the default UI. Power version is the **Power version** select when the battery answers `Sys.GetInfo`.
 
 </details>
 

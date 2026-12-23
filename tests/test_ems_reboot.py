@@ -224,7 +224,7 @@ async def test_reboot_window_keeps_entities_available(
 async def test_reboot_recovery_reprobes_when_the_device_answers(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The first successful poll after a reboot re-probes and refreshes reads."""
+    """Recovery waits for a failed poll, then re-probes when the device answers."""
     monkeypatch.setattr("custom_components.marstek.coordinator.REBOOT_SETTLE_SECONDS", 0)
     entry = _entry()
     client = _client(supported=True)
@@ -234,6 +234,38 @@ async def test_reboot_recovery_reprobes_when_the_device_answers(
     assert button_id is not None
     await hass.services.async_call("button", "press", {"entity_id": button_id}, blocking=True)
     coordinator.rev40.methods[CMD_SYS_GET_INFO] = MethodVerdict.UNKNOWN
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator._reboot_recover is True
+
+    answering = client.get_device_status
+    client.get_device_status = AsyncMock(side_effect=TimeoutError)
+    await coordinator.async_refresh()
+    assert coordinator._reboot_saw_failure is True
+    assert coordinator.consecutive_failures == 0
+
+    client.get_device_status = answering
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator._reboot_recover is False
+    assert coordinator.rev40.verdict(CMD_SYS_GET_INFO) is MethodVerdict.SUPPORTED
+
+
+@pytest.mark.asyncio
+async def test_reboot_recovery_starts_after_the_window(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A successful poll after the reboot window starts recovery without a failure."""
+    monkeypatch.setattr("custom_components.marstek.coordinator.REBOOT_SETTLE_SECONDS", 0)
+    entry = _entry()
+    client = _client(supported=True)
+    await _setup(hass, entry, client)
+    coordinator = entry.runtime_data.coordinator
+    button_id = er.async_get(hass).async_get_entity_id("button", DOMAIN, _unique_id("restart_ems"))
+    assert button_id is not None
+    await hass.services.async_call("button", "press", {"entity_id": button_id}, blocking=True)
+    coordinator.rev40.methods[CMD_SYS_GET_INFO] = MethodVerdict.UNKNOWN
+    coordinator._reboot_until = 0.0
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert coordinator._reboot_recover is False

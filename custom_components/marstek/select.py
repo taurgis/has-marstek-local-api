@@ -5,10 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.select import SelectEntity
+from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_HOST, CONF_PORT, EntityCategory
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -25,12 +25,23 @@ from .coordinator import MarstekDataUpdateCoordinator
 from .entity import MarstekEntity
 from .helpers.command_retry import send_command_with_retries
 from .helpers.polling import polling_paused
+from .helpers.power_limits import (
+    async_send_power_write,
+    log_unknown_top_tier,
+    power_option_watts,
+    power_version_options,
+    read_back_int,
+    set_ver_allowed,
+    set_ver_watts,
+)
 from .helpers.select_descriptions import (
     SELECT_ENTITIES,
     MarstekSelectEntityDescription,
 )
 from .mode_config import build_mode_config
 from .pymarstek import MarstekUDPClient, build_command
+from .pymarstek.command_builder import set_power_version
+from .pymarstek.const import CMD_SET_VER
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +67,36 @@ async def async_setup_entry(
         )
         for description in SELECT_ENTITIES
     )
+
+    added_power = False
+
+    @callback
+    def _async_add_power_version() -> None:
+        """Add the power-version select once Sys.GetInfo allows Set.Ver."""
+        nonlocal added_power
+        if added_power:
+            return
+        profile = coordinator.profile
+        if power_version_options(profile) is None:
+            if coordinator.rev40.write_allowed(CMD_SET_VER, profile):
+                log_unknown_top_tier(coordinator)
+            return
+        if not set_ver_allowed(coordinator.rev40, profile):
+            return
+        added_power = True
+        async_add_entities(
+            [
+                MarstekPowerVersionSelect(
+                    coordinator=coordinator,
+                    device_info=device_info,
+                    udp_client=udp_client,
+                    config_entry=config_entry,
+                )
+            ]
+        )
+
+    _async_add_power_version()
+    config_entry.async_on_unload(coordinator.async_add_sys_info_listener(_async_add_power_version))
 
 
 class MarstekOperatingModeSelect(MarstekEntity, SelectEntity):
@@ -161,3 +202,75 @@ class MarstekOperatingModeSelect(MarstekEntity, SelectEntity):
 
         # Refresh after polling resumes so begin_poll_cycle is not skipped.
         await self.coordinator.async_request_refresh()
+
+
+POWER_VERSION_SELECT = SelectEntityDescription(
+    key="power_version",
+    translation_key="power_version",
+    entity_category=EntityCategory.CONFIG,
+)
+
+
+class MarstekPowerVersionSelect(MarstekEntity, SelectEntity):
+    """Two-position power version: 800 W and the model top tier."""
+
+    entity_description: SelectEntityDescription
+
+    def __init__(
+        self,
+        coordinator: MarstekDataUpdateCoordinator,
+        device_info: dict[str, Any],
+        udp_client: MarstekUDPClient,
+        config_entry: ConfigEntry,
+    ) -> None:
+        """Initialize the power-version select."""
+        super().__init__(coordinator, device_info, POWER_VERSION_SELECT)
+        self._udp_client = udp_client
+        self._config_entry = config_entry
+        options = power_version_options(coordinator.profile)
+        self._attr_options = options or []
+
+    @property
+    def available(self) -> bool:
+        """Return False once Set.Ver is no longer allowed."""
+        if not set_ver_allowed(self.coordinator.rev40, self.coordinator.profile):
+            return False
+        return super().available
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the power version Sys.GetInfo reports, when it is offered."""
+        watts = set_ver_watts(read_back_int(self.coordinator.data, "sys_set_ver"))
+        if watts is None:
+            return None
+        option = f"{watts} W"
+        if option not in self._attr_options:
+            return None
+        return option
+
+    async def async_select_option(self, option: str) -> None:
+        """Send Set.Ver once, then read Sys.GetInfo back."""
+        if not set_ver_allowed(self.coordinator.rev40, self.coordinator.profile):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="power_write_not_allowed",
+            )
+        if option not in self._attr_options:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="sys_write_invalid",
+                translation_placeholders={"error": f"unsupported power version {option}"},
+            )
+        watts = power_option_watts(option)
+        if watts is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="sys_write_invalid",
+                translation_placeholders={"error": f"unsupported power version {option}"},
+            )
+        await async_send_power_write(
+            self._udp_client,
+            set_power_version(watts),
+            self._config_entry,
+            lambda: self.coordinator.async_refresh_sys_info(force=True),
+        )

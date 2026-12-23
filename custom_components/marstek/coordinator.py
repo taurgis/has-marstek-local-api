@@ -137,7 +137,9 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
         self._clock_sync_attempted = False
         self._reboot_until = 0.0
         self._reboot_recover = False
+        self._reboot_saw_failure = False
         self._reboot_recover_task: asyncio.Task[None] | None = None
+        self.unknown_top_tier_logged = False
 
         # Track if this is the initial setup (use faster delays)
         self._is_initial_setup = is_initial_setup
@@ -228,6 +230,7 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
         """Handle polling errors and return cached data or raise UpdateFailed."""
         cached = self.data
         if cached and time.monotonic() < self._reboot_until:
+            self._reboot_saw_failure = True
             _LOGGER.debug(
                 "Device %s is in the expected EMS reboot window; keeping last data",
                 current_ip,
@@ -698,12 +701,16 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
                 return False
             self._reboot_until = time.monotonic() + REBOOT_WINDOW_SECONDS
             self._reboot_recover = True
+            self._reboot_saw_failure = False
             await asyncio.sleep(REBOOT_SETTLE_SECONDS)
         return True
 
     def _schedule_reboot_recovery(self) -> None:
-        """After the device answers again, re-probe and refresh Rev 4.0 reads."""
+        """Re-probe after a failed poll in the window, or after the window ends."""
         if not self._reboot_recover:
+            return
+        window_open = time.monotonic() < self._reboot_until
+        if window_open and not self._reboot_saw_failure:
             return
         if self._entry.state is not ConfigEntryState.LOADED:
             return
@@ -721,6 +728,7 @@ class MarstekDataUpdateCoordinator(  # type: ignore[misc]
         """Re-probe unknown Rev 4.0 reads and refresh the supported ones."""
         self._reboot_recover = False
         self._reboot_until = 0.0
+        self._reboot_saw_failure = False
         await async_probe_rev40_capabilities(
             self.udp_client,
             self._entry,

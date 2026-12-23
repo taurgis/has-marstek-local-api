@@ -463,6 +463,9 @@
           "passive": "Passive",
           "ups": "UPS"
         }
+      },
+      "power_version": {
+        "name": "Power version"
       }
     },
     "binary_sensor": {
@@ -492,6 +495,9 @@
     "number": {
       "depth_of_discharge": {
         "name": "Depth of discharge"
+      },
+      "max_charge_power_limit": {
+        "name": "Max charge power limit"
       }
     },
     "switch": {
@@ -681,6 +687,9 @@
     },
     "ems_reboot_failed": {
       "message": "Could not restart the EMS"
+    },
+    "power_write_not_allowed": {
+      "message": "This battery cannot change the power limit right now"
     },
     "unsupported_device": {
       "message": "Venus E 2.0 support is experimental. Confirm the device to add it."

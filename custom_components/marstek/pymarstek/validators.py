@@ -29,6 +29,8 @@ from .const import (
     CMD_ES_STATUS,
     CMD_LED_CTRL,
     CMD_PV_GET_STATUS,
+    CMD_SET_MAX_CHARGE_POWER,
+    CMD_SET_VER,
     CMD_SYS_GET_INFO,
     CMD_SYS_REBOOT,
     CMD_TIME_GET,
@@ -306,6 +308,18 @@ VALID_METHODS: dict[str, MethodSpec] = {
     CMD_SYS_REBOOT: MethodSpec(
         method=CMD_SYS_REBOOT,
         required_params=frozenset({"type"}),
+        optional_params=frozenset({"id"}),
+        is_write_command=True,
+    ),
+    CMD_SET_MAX_CHARGE_POWER: MethodSpec(
+        method=CMD_SET_MAX_CHARGE_POWER,
+        required_params=frozenset({"power"}),
+        optional_params=frozenset({"id"}),
+        is_write_command=True,
+    ),
+    CMD_SET_VER: MethodSpec(
+        method=CMD_SET_VER,
+        required_params=frozenset({"version"}),
         optional_params=frozenset({"id"}),
         is_write_command=True,
     ),
@@ -829,6 +843,10 @@ def validate_params(method: str, params: dict[str, Any]) -> None:
         validate_time_set(params)
     elif method == CMD_SYS_REBOOT:
         validate_ems_reboot(params)
+    elif method == CMD_SET_MAX_CHARGE_POWER:
+        validate_max_charge_power(params)
+    elif method == CMD_SET_VER:
+        validate_set_ver(params)
 
 
 def validate_time_set(params: dict[str, Any]) -> None:
@@ -860,6 +878,34 @@ def validate_ems_reboot(params: dict[str, Any]) -> None:
         raise ValidationError(
             f"type must be {EMS_REBOOT_TYPE} (EMS)",
             "type",
+        )
+
+
+# Rev 4.0 Set.Ver field table uses codes 0-5. The example and the firmware
+# also accept the watt figures those codes stand for.
+SET_VER_CODES: Final = frozenset(range(6))
+SET_VER_WATTS: Final = frozenset({600, 800, 1200, 1500, 2200, 2500})
+
+
+def validate_max_charge_power(params: dict[str, Any]) -> None:
+    """Accept a Set.MaxChargePower watt figure in the schema ceiling."""
+    power = params["power"]
+    if isinstance(power, bool) or not isinstance(power, int) or not 0 <= power <= MAX_POWER_VALUE:
+        raise ValidationError(
+            f"power must be an integer from 0 to {MAX_POWER_VALUE}",
+            "power",
+        )
+
+
+def validate_set_ver(params: dict[str, Any]) -> None:
+    """Accept a Set.Ver code or a documented watt figure."""
+    version = params["version"]
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise ValidationError("version must be an integer", "version")
+    if version not in SET_VER_CODES and version not in SET_VER_WATTS:
+        raise ValidationError(
+            "version must be a Set.Ver code 0-5 or a documented watt figure",
+            "version",
         )
 
 

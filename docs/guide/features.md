@@ -31,6 +31,8 @@ Names that start with `marstek.` are actions you can call from an automation or 
 | Limit how deep the battery discharges | **Depth of discharge** number | Venus A, D, and E 3.0 on firmware 150 or newer. Venus E mini. |
 | Turn off the panel LED or Bluetooth | **Panel LED** / **Bluetooth advertising** switches | Venus A, D, and E 3.0 on firmware 150 or newer. Venus E mini. |
 | Restart the EMS | **Restart EMS** button | Firmware that answers `Sys.GetInfo`. Sends the EMS reboot only. |
+| Limit charge power | **Max charge power limit** number | Firmware that answers `Sys.GetInfo`. Shows the limit the battery reports. |
+| Choose 800 W or the model top tier | **Power version** select | Firmware that answers `Sys.GetInfo`, when the model top tier is known. |
 | Refresh readings right now | `marstek.request_data_sync` | Handy in an automation after a change. |
 
 Copy-paste examples are in [Automations and services](../services.md).

@@ -857,12 +857,37 @@ class TestSysWriteCommands:
         for method in ("DOD.SET", "Ble.Adv", "Led.Ctrl"):
             assert VALID_METHODS[method].is_write_command is True
 
-    def test_set_ver_and_factory_reset_are_unknown(self) -> None:
-        """Destructive SYS methods stay out of outbound validation."""
-        for method in ("Set.Ver", "Reset.Factory"):
-            with pytest.raises(ValidationError) as exc_info:
-                validate_method(method)
-            assert exc_info.value.field == "method"
+    def test_factory_reset_is_unknown(self) -> None:
+        """Reset.Factory stays out of outbound validation."""
+        with pytest.raises(ValidationError) as exc_info:
+            validate_method("Reset.Factory")
+        assert exc_info.value.field == "method"
+
+    def test_set_ver_accepts_codes_and_watt_figures(self) -> None:
+        """Set.Ver accepts the field-table codes and the documented watt figures."""
+        validate_method("Set.Ver")
+        validate_params("Set.Ver", {"id": 0, "version": 2})
+        validate_params("Set.Ver", {"version": 800})
+        validate_params("Set.Ver", {"version": 2500})
+
+    @pytest.mark.parametrize("version", [True, 7, 900, "800", 800.0])
+    def test_set_ver_rejects_unknown_versions(self, version: object) -> None:
+        """Set.Ver rejects booleans and figures the spec does not name."""
+        with pytest.raises(ValidationError) as exc_info:
+            validate_params("Set.Ver", {"version": version})
+        assert exc_info.value.field == "version"
+
+    def test_max_charge_power_accepts_watts(self) -> None:
+        """Set.MaxChargePower accepts a watt figure in range."""
+        validate_method("Set.MaxChargePower")
+        validate_params("Set.MaxChargePower", {"id": 0, "power": 800})
+
+    @pytest.mark.parametrize("power", [True, -1, 5001, "800", 800.5])
+    def test_max_charge_power_rejects_invalid_watts(self, power: object) -> None:
+        """Set.MaxChargePower rejects values outside the schema ceiling."""
+        with pytest.raises(ValidationError) as exc_info:
+            validate_params("Set.MaxChargePower", {"power": power})
+        assert exc_info.value.field == "power"
 
 
 class TestJsonLoadsStrict:

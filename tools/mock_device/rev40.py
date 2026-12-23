@@ -27,6 +27,7 @@ REV40_METHODS = frozenset(
     }
 )
 _SET_VER_CODES = frozenset(range(6))
+_SET_VER_WATTS = {2500: 0, 800: 1, 600: 2, 2200: 3, 1200: 4, 1500: 5}
 _REBOOT_TYPES = frozenset({1, 2, 3})
 
 
@@ -169,9 +170,13 @@ def remember_set_ver(rev40: Rev40State, params: dict[str, Any]) -> bool:
     version = params.get("version")
     if isinstance(version, bool) or not isinstance(version, int):
         return False
-    if version not in _SET_VER_CODES:
+    if version in _SET_VER_CODES:
+        rev40.set_ver = version
+        return True
+    mapped = _SET_VER_WATTS.get(version)
+    if mapped is None:
         return False
-    rev40.set_ver = version
+    rev40.set_ver = mapped
     return True
 
 
