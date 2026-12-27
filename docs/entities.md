@@ -168,7 +168,7 @@ Lifetime totals start enabled and can be used on the Energy dashboard. One 0 or 
 
 ### Err.Get sensors
 
-These appear only when the battery answers `Err.Get`. The integration reads that method every 5 minutes. The Rev 4.0 document lists EMS, BMS, inverter, and MPPT codes and points at an error-code table that it does not include, so each code sensor shows the raw hex value, such as `0x800`. `0`, `0x0`, and an empty value are stored as `0x0`. A list of codes is stored as comma-separated hex values. **Fault** is on when any stored code is greater than zero. A negative code is not a fault. A field that is present but unreadable becomes unknown and is left out of the count, so an old fault cannot keep **Fault** on.
+These appear only when the battery answers `Err.Get`. The integration reads that method every 5 minutes. The Rev 4.0 document lists EMS, BMS, inverter, and MPPT codes and points at an error-code table that it does not include, so each code sensor shows the raw hex value, such as `0x800`. `0`, `0x0`, and an empty value are stored as `0x0`. A list of codes is stored as comma-separated hex values. **Fault** is on when any stored code is greater than zero, except for EMS `0x800` on its own. That bit is the boot self-test of the Ethernet chip: it expects chip version `0x4B`, and batteries with version `0x4A` report it permanently with a working LAN. It stays visible in **EMS error code** and is left out of **Fault** and **Active error count**. A negative code is not a fault. A field that is present but unreadable becomes unknown and is left out of the count, so an old fault cannot keep **Fault** on.
 
 | Entity name | Key | Category | Default |
 |---|---|---|---|
@@ -207,7 +207,7 @@ YAML for these sensors is in [Automations and services](services.md#battery-auto
 
 ## Binary sensors
 
-A binary sensor is on or off. **CT connection** shows whether the battery is connected to its CT meter. **Charge permission** and **Discharge permission** show whether the battery currently reports that it is allowed to charge or discharge; they belong to the battery detail group in the warning at the top of this page. **Fault** appears only when the battery answers `Err.Get`. It is on when any reported error code is greater than zero. **Fault** has no entity category, so it stays on the device page as the automation signal, the same way Battery low does.
+A binary sensor is on or off. **CT connection** shows whether the battery is connected to its CT meter. **Charge permission** and **Discharge permission** show whether the battery currently reports that it is allowed to charge or discharge; they belong to the battery detail group in the warning at the top of this page. **Fault** appears only when the battery answers `Err.Get`. It is on when any reported error code is greater than zero, except for the Ethernet self-test bit (EMS `0x800`, see [Err.Get sensors](#err-get-sensors)). **Fault** has no entity category, so it stays on the device page as the automation signal, the same way Battery low does.
 
 | Entity name | Key | Device class | Default |
 |---|---|---|---|

@@ -33,7 +33,7 @@ CLEAR_RESULT = {
 }
 FAULT_RESULT = {
     "id": 0,
-    "EMS_ERR": "0x800",
+    "EMS_ERR": "0x1000",
     "BMS_ERR": ["0x0", "0x1"],
     "INV_ERR": "0",
     "MPPT_ERR": "0x0",
@@ -124,7 +124,7 @@ def test_apply_err_get_formats_hex_and_counts_active_codes() -> None:
     assert data["err_active_count"] == 0
 
     assert apply_err_get(data, {"result": FAULT_RESULT})
-    assert data["err_ems"] == "0x800"
+    assert data["err_ems"] == "0x1000"
     assert data["err_bms"] == "0x0,0x1"
     assert data["err_active_count"] == 2
     assert data["err_fault"] is True
@@ -193,6 +193,32 @@ def test_apply_err_get_ignores_negative_codes() -> None:
     assert data["err_fault"] is False
 
 
+@pytest.mark.parametrize(
+    ("ems", "bms", "raw", "active"),
+    [
+        ("0x800", "0x0", "0x800", 0),
+        (0x800, 0, "0x800", 0),
+        (["0x800", "0x0"], "0x0", "0x800,0x0", 0),
+        ("0x801", "0x0", "0x801", 1),
+        (["0x800", "0x1000"], "0x0", "0x800,0x1000", 1),
+        ("0x800", "0x1", "0x800", 1),
+        # The mask is for the EMS code only.
+        ("0x0", "0x800", "0x0", 1),
+    ],
+)
+def test_apply_err_get_ignores_ethernet_self_test_bit(
+    ems: Any, bms: Any, raw: str, active: int
+) -> None:
+    """EMS bit 11 stays in the raw code but does not turn Fault on."""
+    data: dict[str, Any] = {}
+    assert apply_err_get(
+        data, {"result": {"id": 0, "EMS_ERR": ems, "BMS_ERR": bms, "INV_ERR": 0, "MPPT_ERR": 0}}
+    )
+    assert data["err_ems"] == raw
+    assert data["err_active_count"] == active
+    assert data["err_fault"] is (active > 0)
+
+
 def test_raw_code_sensors_start_disabled_and_fault_starts_enabled() -> None:
     """Fault is the default signal. Raw codes stay off the device page."""
     assert FAULT_BINARY_SENSOR.entity_registry_enabled_default is True
@@ -246,7 +272,7 @@ async def test_supported_firmware_publishes_fault_and_raw_codes(hass: HomeAssist
     assert fault is not None
     assert fault.state == STATE_ON
     assert fault.attributes.get("device_class") == "problem"
-    assert hass.states.get(ems_id).state == "0x800"
+    assert hass.states.get(ems_id).state == "0x1000"
     assert hass.states.get(count_id).state == "2"
     fault_entry = registry.async_get(fault_id)
     assert fault_entry is not None
