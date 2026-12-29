@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -28,7 +28,7 @@ jobs:
 
       - name: Create release pull request or tag release
         id: changesets
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@v2.2.0
         with:
           version-script: npm run changeset:version
           publish-script: npm run release:tag
@@ -96,7 +96,7 @@ jobs:
 
       - name: Create GitHub Release for published tag
         if: steps.release_state.outputs.should_create == 'true'
-        uses: softprops/action-gh-release@v3.0.4
+        uses: softprops/action-gh-release@v3.1.0
         with:
           tag_name: v${{ steps.version.outputs.version }}
           target_commitish: ${{ github.sha }}
